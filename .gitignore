@@ -103,3 +103,16 @@ venv.bak/
 
 # mypy
 .mypy_cache/
+
+# Secrets and credentials (never commit)
+.env
+.env.*
+!.env.example
+final-project.json
+**/final-project.json
+*credentials*.json
+*service-account*.json
+.aws/
+emulator-state/
+*.pem
+*.key

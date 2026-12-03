@@ -1,0 +1,10 @@
+﻿[MAIN]
+load-plugins=pylint_pydantic,pylint_celery
+ignore=alembic,data
+jobs=0
+
+[FORMAT]
+max-line-length=100
+
+[MESSAGES CONTROL]
+disable=missing-module-docstring

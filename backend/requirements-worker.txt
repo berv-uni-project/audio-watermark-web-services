@@ -1,0 +1,4 @@
+﻿-r requirements-core.txt
+celery==5.7.0
+boto3==1.44.18
+SQLAlchemy==2.1.9

@@ -1,0 +1,14 @@
+# Each top-level directory has an owning team. Replace the placeholder
+# handles with real GitHub users or teams before enabling required reviews.
+/backend/         @watermark-platform/backend
+/infra/           @watermark-platform/infra
+/mobile/          @watermark-platform/mobile
+/docs/            @watermark-platform/docs
+/scripts/         @watermark-platform/backend
+/.github/         @watermark-platform/infra
+/Makefile         @watermark-platform/backend
+/CODEOWNERS       @watermark-platform/backend
+
+# Legacy code, removed in the cleanup task.
+/web_services/                   @watermark-platform/backend
+/audio_watermark_web_services/   @watermark-platform/backend

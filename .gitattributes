@@ -1,0 +1,10 @@
+# Large audio samples are stored with Git LFS.
+# Run `git lfs install` once per clone. Existing history is not rewritten.
+backend/tests/data/**/*.wav filter=lfs diff=lfs merge=lfs -text
+backend/tests/data/**/*.mp3 filter=lfs diff=lfs merge=lfs -text
+backend/tests/data/**/*.flac filter=lfs diff=lfs merge=lfs -text
+backend/tests/data/**/*.m4a filter=lfs diff=lfs merge=lfs -text
+
+# Shell scripts must keep LF endings so they run in Linux containers.
+*.sh text eol=lf
+Makefile text eol=lf

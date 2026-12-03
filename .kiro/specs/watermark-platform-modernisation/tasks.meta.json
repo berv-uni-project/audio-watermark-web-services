@@ -1,0 +1,215 @@
+{
+  "pbtResults": {
+    "2.7 Write property test for the codec": {
+      "status": "passed",
+      "lastRunTimestamp": 1796310280732
+    },
+    "3.2 Write property test for format detection": {
+      "status": "passed",
+      "lastRunTimestamp": 1796310630702
+    }
+  },
+  "executionHistory": {
+    "1.1 Create the monorepo layout and root task runner": [
+      {
+        "executionId": "b7c6b191-12a5-4daf-8430-b9c56f3c037b",
+        "chatSessionId": "sess_58a10573-3260-4f4b-bf59-760d362d8728",
+        "timestamp": 1796305915606
+      },
+      {
+        "executionId": "b7c6b191-12a5-4daf-8430-b9c56f3c037b",
+        "chatSessionId": "sess_58a10573-3260-4f4b-bf59-760d362d8728",
+        "timestamp": 1796306019281
+      }
+    ],
+    "1.2 Create pinned requirements subsets and lint/test configuration": [
+      {
+        "executionId": "b7c6b191-12a5-4daf-8430-b9c56f3c037b",
+        "chatSessionId": "sess_58a10573-3260-4f4b-bf59-760d362d8728",
+        "timestamp": 1796306019493
+      }
+    ],
+    "2.1 Define core types, typed errors, and Robustness_Profiles": [
+      {
+        "executionId": "fe9b93f3-2da5-4bc6-8393-1e3f8f52beca",
+        "chatSessionId": "sess_94e074b3-55cc-47eb-b5f1-2929cf809981",
+        "timestamp": 1796306323851
+      },
+      {
+        "executionId": "fe9b93f3-2da5-4bc6-8393-1e3f8f52beca",
+        "chatSessionId": "sess_94e074b3-55cc-47eb-b5f1-2929cf809981",
+        "timestamp": 1796307025896
+      }
+    ],
+    "2.2 Implement KeyDerivation": [
+      {
+        "executionId": "fe9b93f3-2da5-4bc6-8393-1e3f8f52beca",
+        "chatSessionId": "sess_94e074b3-55cc-47eb-b5f1-2929cf809981",
+        "timestamp": 1796307032971
+      },
+      {
+        "executionId": "fe9b93f3-2da5-4bc6-8393-1e3f8f52beca",
+        "chatSessionId": "sess_94e074b3-55cc-47eb-b5f1-2929cf809981",
+        "timestamp": 1796307649448
+      }
+    ],
+    "2.4 Implement PayloadCompressor": [
+      {
+        "executionId": "fe9b93f3-2da5-4bc6-8393-1e3f8f52beca",
+        "chatSessionId": "sess_94e074b3-55cc-47eb-b5f1-2929cf809981",
+        "timestamp": 1796307033047
+      },
+      {
+        "executionId": "fe9b93f3-2da5-4bc6-8393-1e3f8f52beca",
+        "chatSessionId": "sess_94e074b3-55cc-47eb-b5f1-2929cf809981",
+        "timestamp": 1796307649605
+      }
+    ],
+    "2.8 Implement CapacityEstimator": [
+      {
+        "executionId": "fe9b93f3-2da5-4bc6-8393-1e3f8f52beca",
+        "chatSessionId": "sess_94e074b3-55cc-47eb-b5f1-2929cf809981",
+        "timestamp": 1796307033123
+      },
+      {
+        "executionId": "fe9b93f3-2da5-4bc6-8393-1e3f8f52beca",
+        "chatSessionId": "sess_94e074b3-55cc-47eb-b5f1-2929cf809981",
+        "timestamp": 1796307649709
+      }
+    ],
+    "2.3 Write property test for key derivation": [
+      {
+        "executionId": "fe9b93f3-2da5-4bc6-8393-1e3f8f52beca",
+        "chatSessionId": "sess_94e074b3-55cc-47eb-b5f1-2929cf809981",
+        "timestamp": 1796307657484
+      },
+      {
+        "executionId": "fe9b93f3-2da5-4bc6-8393-1e3f8f52beca",
+        "chatSessionId": "sess_94e074b3-55cc-47eb-b5f1-2929cf809981",
+        "timestamp": 1796309888351
+      }
+    ],
+    "2.5 Write property test for the compressor": [
+      {
+        "executionId": "fe9b93f3-2da5-4bc6-8393-1e3f8f52beca",
+        "chatSessionId": "sess_94e074b3-55cc-47eb-b5f1-2929cf809981",
+        "timestamp": 1796307657615
+      },
+      {
+        "executionId": "fe9b93f3-2da5-4bc6-8393-1e3f8f52beca",
+        "chatSessionId": "sess_94e074b3-55cc-47eb-b5f1-2929cf809981",
+        "timestamp": 1796309888516
+      }
+    ],
+    "2.6 Implement WatermarkCodec": [
+      {
+        "executionId": "fe9b93f3-2da5-4bc6-8393-1e3f8f52beca",
+        "chatSessionId": "sess_94e074b3-55cc-47eb-b5f1-2929cf809981",
+        "timestamp": 1796307657750
+      },
+      {
+        "executionId": "fe9b93f3-2da5-4bc6-8393-1e3f8f52beca",
+        "chatSessionId": "sess_94e074b3-55cc-47eb-b5f1-2929cf809981",
+        "timestamp": 1796309888995
+      }
+    ],
+    "2.7 Write property test for the codec": [
+      {
+        "executionId": "fe9b93f3-2da5-4bc6-8393-1e3f8f52beca",
+        "chatSessionId": "sess_94e074b3-55cc-47eb-b5f1-2929cf809981",
+        "timestamp": 1796309899094
+      },
+      {
+        "executionId": "fe9b93f3-2da5-4bc6-8393-1e3f8f52beca",
+        "chatSessionId": "sess_94e074b3-55cc-47eb-b5f1-2929cf809981",
+        "timestamp": 1796310305127
+      }
+    ],
+    "2.9 Write unit tests for core primitives": [
+      {
+        "executionId": "fe9b93f3-2da5-4bc6-8393-1e3f8f52beca",
+        "chatSessionId": "sess_94e074b3-55cc-47eb-b5f1-2929cf809981",
+        "timestamp": 1796309899798
+      },
+      {
+        "executionId": "fe9b93f3-2da5-4bc6-8393-1e3f8f52beca",
+        "chatSessionId": "sess_94e074b3-55cc-47eb-b5f1-2929cf809981",
+        "timestamp": 1796310305328
+      }
+    ],
+    "2. watermark_core: types, key derivation, compressor, codec, capacity": [
+      {
+        "executionId": "fe9b93f3-2da5-4bc6-8393-1e3f8f52beca",
+        "chatSessionId": "sess_94e074b3-55cc-47eb-b5f1-2929cf809981",
+        "timestamp": 1796310305434
+      }
+    ],
+    "3.1 Implement AudioFormatHandler, FormatRegistry, and the WAV handler": [
+      {
+        "executionId": "5d38ad3b-fd0e-4b24-b92e-979755695599",
+        "chatSessionId": "sess_fb0b15b7-b296-40ee-9a11-08a7e0bcfd44",
+        "timestamp": 1796310382255
+      },
+      {
+        "executionId": "5d38ad3b-fd0e-4b24-b92e-979755695599",
+        "chatSessionId": "sess_fb0b15b7-b296-40ee-9a11-08a7e0bcfd44",
+        "timestamp": 1796310554890
+      }
+    ],
+    "3.2 Write property test for format detection": [
+      {
+        "executionId": "5d38ad3b-fd0e-4b24-b92e-979755695599",
+        "chatSessionId": "sess_fb0b15b7-b296-40ee-9a11-08a7e0bcfd44",
+        "timestamp": 1796310555628
+      },
+      {
+        "executionId": "5d38ad3b-fd0e-4b24-b92e-979755695599",
+        "chatSessionId": "sess_fb0b15b7-b296-40ee-9a11-08a7e0bcfd44",
+        "timestamp": 1796310652582
+      }
+    ],
+    "3. watermark_core: audio formats": [
+      {
+        "executionId": "5d38ad3b-fd0e-4b24-b92e-979755695599",
+        "chatSessionId": "sess_fb0b15b7-b296-40ee-9a11-08a7e0bcfd44",
+        "timestamp": 1796310652706
+      }
+    ],
+    "4.1 Implement the `ss-v1` Embedder": [
+      {
+        "executionId": "78f4da6f-9f12-4b69-9041-d7bbae43cfee",
+        "chatSessionId": "sess_84914c5f-2657-40ba-9be4-c8260ea2478e",
+        "timestamp": 1796310677724
+      },
+      {
+        "executionId": "78f4da6f-9f12-4b69-9041-d7bbae43cfee",
+        "chatSessionId": "sess_84914c5f-2657-40ba-9be4-c8260ea2478e",
+        "timestamp": 1796311029677
+      }
+    ],
+    "4.2 Implement the `ss-v1` Extractor": [
+      {
+        "executionId": "5bdb2dba-2ae0-4cc1-81ce-78b6ca7cb427",
+        "chatSessionId": "sess_6cc1c7b6-f4c3-4adf-8691-be70c9049104",
+        "timestamp": 1796311062308
+      },
+      {
+        "executionId": "5bdb2dba-2ae0-4cc1-81ce-78b6ca7cb427",
+        "chatSessionId": "sess_6cc1c7b6-f4c3-4adf-8691-be70c9049104",
+        "timestamp": 1796311612815
+      }
+    ],
+    "4.3 Port the legacy DWT algorithm and implement AlgorithmRegistry": [
+      {
+        "executionId": "15cc1f5b-6f21-4715-a312-c6d6bc26c20d",
+        "chatSessionId": "sess_4b66661c-3148-4ed9-8480-71c0925a9591",
+        "timestamp": 1796311646011
+      },
+      {
+        "executionId": "15cc1f5b-6f21-4715-a312-c6d6bc26c20d",
+        "chatSessionId": "sess_4b66661c-3148-4ed9-8480-71c0925a9591",
+        "timestamp": 1796311907884
+      }
+    ]
+  }
+}
