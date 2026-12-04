@@ -12,6 +12,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
+from urllib.parse import quote
 
 import boto3
 from botocore.config import Config
@@ -23,6 +24,15 @@ if TYPE_CHECKING:
 DEFAULT_PRESIGN_TTL_SECONDS = 900
 _DEFAULT_ENDPOINT_REGION = "us-east-1"
 _NOT_FOUND_CODES = frozenset({"404", "NoSuchKey", "NotFound"})
+
+
+def owner_prefix(root: str, owner: str) -> str:
+    """Return the key prefix of ``owner`` below ``root``, for example ``uploads/<owner>/``.
+
+    The owner is percent-encoded, so a subject such as ``auth0|123`` or one that holds ``/`` stays
+    one path segment and cannot reach another owner's prefix.
+    """
+    return f"{root}/{quote(owner, safe='')}/"
 
 
 @dataclass(frozen=True)
@@ -120,6 +130,18 @@ class Storage:
             content_type=resp.get("ContentType"),
             etag=resp.get("ETag"),
         )
+
+    def get(self, key: str, max_bytes: int) -> bytes:
+        """Return the object body. Raises ``ValueError`` when it is longer than ``max_bytes``."""
+        resp = self._internal.get_object(Bucket=self.bucket, Key=key)
+        body = resp["Body"].read(max_bytes + 1)
+        if len(body) > max_bytes:
+            raise ValueError("object is larger than max_bytes")
+        return body
+
+    def check_reachable(self) -> None:
+        """Raise when the bucket cannot be reached through the internal client (Req 2.2)."""
+        self._internal.head_bucket(Bucket=self.bucket)
 
     def delete(self, key: str) -> None:
         """Delete ``key``. Deleting a missing object is not an error."""

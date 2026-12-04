@@ -1,0 +1,537 @@
+openapi: 3.1.0
+info:
+  title: Audio Watermark API
+  version: 0.1.0
+paths:
+  /health/live:
+    get:
+      tags:
+      - health
+      summary: Live
+      description: 'Liveness: 200 while the process runs (Req 2.1).'
+      operationId: live_health_live_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '429':
+          description: Too Many Requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /health/ready:
+    get:
+      tags:
+      - health
+      summary: Ready
+      description: 'Readiness: 200 when database, Redis and object store answer, else
+        503 (Req 2.2).'
+      operationId: ready_health_ready_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '429':
+          description: Too Many Requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Service Unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+  /formats:
+    get:
+      tags:
+      - formats
+      summary: Formats
+      description: List the audio formats the platform accepts (Req 9.6).
+      operationId: formats_formats_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FormatsResponse'
+        '429':
+          description: Too Many Requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - HTTPBearer: []
+  /uploads:
+    post:
+      tags:
+      - uploads
+      summary: Create Upload
+      description: Return a time-limited pre-signed PUT URL for a key under the caller's
+        prefix.
+      operationId: create_upload_uploads_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UploadRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadResponse'
+        '429':
+          description: Too Many Requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: Content Too Large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          description: Unsupported Media Type
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnsupportedFormatResponse'
+        '422':
+          description: Unprocessable Content
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+      security:
+      - HTTPBearer: []
+  /capacity:
+    post:
+      tags:
+      - capacity
+      summary: Estimate Capacity
+      description: Return capacity, required bits, the fits flag and the minimum audio
+        duration.
+      operationId: estimate_capacity_capacity_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CapacityRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CapacityResponse'
+        '429':
+          description: Too Many Requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: Content Too Large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          description: Unsupported Media Type
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnsupportedFormatResponse'
+        '422':
+          description: Unprocessable Content
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+      security:
+      - HTTPBearer: []
+components:
+  schemas:
+    CapacityPayload:
+      properties:
+        payload_type:
+          $ref: '#/components/schemas/PayloadType'
+        width:
+          anyOf:
+          - type: integer
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Width
+        height:
+          anyOf:
+          - type: integer
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Height
+        image_mode:
+          anyOf:
+          - $ref: '#/components/schemas/ImageMode'
+          - type: 'null'
+        byte_length:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Byte Length
+          description: UTF-8 length of a text Payload.
+        compressed_bytes:
+          anyOf:
+          - type: integer
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Compressed Bytes
+      type: object
+      required:
+      - payload_type
+      title: CapacityPayload
+      description: Description of a Payload, without its data (Requirement 16.5).
+    CapacityRequest:
+      properties:
+        profile:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Profile
+          default: standard
+        audio_duration_s:
+          anyOf:
+          - type: number
+            maximum: 86400.0
+            minimum: 0.0
+          - type: 'null'
+          title: Audio Duration S
+        audio_key:
+          anyOf:
+          - type: string
+            maxLength: 1024
+            minLength: 1
+          - type: 'null'
+          title: Audio Key
+        sample_rate:
+          anyOf:
+          - type: integer
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Sample Rate
+          description: Used with audio_duration_s to apply the slot limit.
+        payload:
+          $ref: '#/components/schemas/CapacityPayload'
+      type: object
+      required:
+      - payload
+      title: CapacityRequest
+      description: Body of ``POST /capacity``. Give the audio as a duration or as
+        an uploaded storage key.
+    CapacityResponse:
+      properties:
+        profile:
+          type: string
+          title: Profile
+        duration_s:
+          type: number
+          title: Duration S
+        capacity_bits:
+          type: integer
+          title: Capacity Bits
+        required_bits:
+          type: integer
+          title: Required Bits
+        fits:
+          type: boolean
+          title: Fits
+        min_duration_s:
+          type: number
+          title: Min Duration S
+      type: object
+      required:
+      - profile
+      - duration_s
+      - capacity_bits
+      - required_bits
+      - fits
+      - min_duration_s
+      title: CapacityResponse
+      description: Capacity estimate (Requirement 16.5).
+    ErrorResponse:
+      properties:
+        code:
+          type: string
+          title: Code
+        message:
+          type: string
+          title: Message
+      type: object
+      required:
+      - code
+      - message
+      title: ErrorResponse
+      description: Error body of every 4xx and 5xx response the API builds itself.
+    FieldError:
+      properties:
+        field:
+          type: string
+          title: Field
+        message:
+          type: string
+          title: Message
+      type: object
+      required:
+      - field
+      - message
+      title: FieldError
+      description: One rejected request field.
+    FormatItem:
+      properties:
+        name:
+          type: string
+          title: Name
+        extensions:
+          items:
+            type: string
+          type: array
+          title: Extensions
+        mime_types:
+          items:
+            type: string
+          type: array
+          title: Mime Types
+        lossy:
+          type: boolean
+          title: Lossy
+      type: object
+      required:
+      - name
+      - extensions
+      - mime_types
+      - lossy
+      title: FormatItem
+      description: One supported audio format.
+    FormatsResponse:
+      properties:
+        formats:
+          items:
+            $ref: '#/components/schemas/FormatItem'
+          type: array
+          title: Formats
+      type: object
+      required:
+      - formats
+      title: FormatsResponse
+      description: Body of ``GET /formats``.
+    HealthResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        checks:
+          anyOf:
+          - additionalProperties:
+              type: string
+            type: object
+          - type: 'null'
+          title: Checks
+      type: object
+      required:
+      - status
+      title: HealthResponse
+      description: Body of the health endpoints. ``checks`` is set by the readiness
+        endpoint only.
+    ImageMode:
+      type: string
+      enum:
+      - 1bit
+      - palette
+      - gray8
+      title: ImageMode
+      description: Pixel format of an image Payload.
+    PayloadType:
+      type: string
+      enum:
+      - image
+      - text
+      - reference
+      title: PayloadType
+      description: Kind of data carried by a watermark.
+    SupportedFormat:
+      properties:
+        name:
+          type: string
+          title: Name
+        extensions:
+          items:
+            type: string
+          type: array
+          title: Extensions
+        mime_types:
+          items:
+            type: string
+          type: array
+          title: Mime Types
+      type: object
+      required:
+      - name
+      - extensions
+      - mime_types
+      title: SupportedFormat
+      description: One accepted audio format, as listed in a 415 body.
+    UnsupportedFormatResponse:
+      properties:
+        code:
+          type: string
+          title: Code
+        message:
+          type: string
+          title: Message
+        supported_formats:
+          items:
+            $ref: '#/components/schemas/SupportedFormat'
+          type: array
+          title: Supported Formats
+      type: object
+      required:
+      - code
+      - message
+      - supported_formats
+      title: UnsupportedFormatResponse
+      description: Body of HTTP 415. ``supported_formats`` lists what the platform
+        accepts (Req 9.5).
+    UploadKind:
+      type: string
+      enum:
+      - audio
+      - image
+      - reference_image
+      title: UploadKind
+      description: What an upload holds. It selects the size cap and the key prefix.
+    UploadRequest:
+      properties:
+        kind:
+          $ref: '#/components/schemas/UploadKind'
+        size:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Size
+          description: Size of the file in bytes.
+        content_type:
+          anyOf:
+          - type: string
+            maxLength: 255
+            pattern: ^[A-Za-z0-9.+\-]+/[A-Za-z0-9.+\-]+(; ?[A-Za-z0-9=.+\-\"]+)?$
+          - type: 'null'
+          title: Content Type
+        filename:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+          title: Filename
+      type: object
+      required:
+      - kind
+      - size
+      title: UploadRequest
+      description: Body of ``POST /uploads``.
+    UploadResponse:
+      properties:
+        key:
+          type: string
+          title: Key
+        upload_url:
+          type: string
+          title: Upload Url
+        method:
+          type: string
+          const: PUT
+          title: Method
+          default: PUT
+        headers:
+          additionalProperties:
+            type: string
+          type: object
+          title: Headers
+        expires_in:
+          type: integer
+          title: Expires In
+      type: object
+      required:
+      - key
+      - upload_url
+      - headers
+      - expires_in
+      title: UploadResponse
+      description: A pre-signed PUT URL. The client must send ``headers`` unchanged
+        with the PUT.
+    ValidationErrorResponse:
+      properties:
+        code:
+          type: string
+          title: Code
+        message:
+          type: string
+          title: Message
+        errors:
+          items:
+            $ref: '#/components/schemas/FieldError'
+          type: array
+          title: Errors
+          default: []
+      type: object
+      required:
+      - code
+      - message
+      title: ValidationErrorResponse
+      description: Body of HTTP 422.
+  securitySchemes:
+    HTTPBearer:
+      type: http
+      scheme: bearer

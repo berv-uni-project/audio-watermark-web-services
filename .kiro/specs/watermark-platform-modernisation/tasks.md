@@ -168,33 +168,33 @@ Property-based tests use Hypothesis, with at least 100 examples each, and each c
     - **Property 39: Pre-signed URLs use the public endpoint and internal calls use the internal endpoint**
     - **Validates: Requirements 18.13, 18.14**
 
-- [~] 7. API (FastAPI)
-  - [ ] 7.1 Implement the configuration-driven TokenVerifier
+- [ ] 7. API (FastAPI)
+  - [x] 7.1 Implement the configuration-driven TokenVerifier
     - Signature, issuer, audience, expiry checks, JWKS cache with refetch on unknown `kid`, 401 with machine-readable codes, no provider constants
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.7, 3.8_
 
-  - [ ] 7.2 Write property test for token verification
+  - [x] 7.2 Write property test for token verification
     - **Property 28: Token verification matches all four checks**
     - **Validates: Requirements 3.2, 3.3**
 
-  - [ ] 7.3 Write property test for the JWKS cache
+  - [x] 7.3 Write property test for the JWKS cache
     - **Property 29: JWKS cache refetches only on an unknown key id**
     - **Validates: Requirements 3.8**
 
-  - [ ] 7.4 Implement the Redis rate limiter
+  - [x] 7.4 Implement the Redis rate limiter
     - Fixed-window counter keyed by user or anonymous client IP, configurable limits (default 60 per minute), 429 with `Retry-After`. No exemption list yet (see task 15)
     - _Requirements: 15.5, 15.6, 15.7_
 
-  - [ ] 7.5 Write property test for rate limiting
+  - [x] 7.5 Write property test for rate limiting
     - **Property 35: Rate limiting counts requests per window and per scope**
     - Cover the threshold clause only. The exempt-path clause is tested in task 15.4
     - **Validates: Requirements 15.5, 15.6, 15.7**
 
-  - [ ] 7.6 Build the app factory, middleware, health, formats, metrics, and OpenAPI export
+  - [x] 7.6 Build the app factory, middleware, health, formats, metrics, and OpenAPI export
     - Request-ID middleware, logging, rate limit and auth wiring, `/health/live`, `/health/ready`, `/formats`, metrics, schema export script that writes `docs/openapi.yaml`
     - _Requirements: 2.1, 2.2, 3.1, 9.6, 12.3, 15.1, 15.4, 17.4, 17.5_
 
-  - [ ] 7.7 Write property test for request ID consistency
+  - [x] 7.7 Write property test for request ID consistency
     - **Property 36: Request ID is consistent between response and logs**
     - **Validates: Requirements 15.4**
 
