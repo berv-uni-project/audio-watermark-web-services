@@ -134,7 +134,7 @@ def test_delete_endpoint(env, factory) -> None:  # noqa: ANN001
     settings, storage = load_settings(), FakeStorage()
     with factory() as session:
         row = create_reference(
-            session, storage, settings, "user-1", _stored(storage, "user-1")  # type: ignore[arg-type]
+            session, storage, settings, "user-user-1", _stored(storage, "user-user-1")  # type: ignore[arg-type]
         )
         ref_uuid = row.id
     app = create_app(
