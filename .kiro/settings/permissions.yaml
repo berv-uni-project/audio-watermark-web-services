@@ -1,0 +1,42 @@
+rules:
+  - capability: shell
+    match:
+      # git (read-only plus local staging and commits)
+      - git status*
+      - git diff*
+      - git log*
+      - git show*
+      - git branch*
+      - git rev-parse*
+      - git add *
+      - git commit *
+      # venv setup and activation
+      - python -m venv *
+      - python3 -m venv *
+      - py -m venv *
+      - .venv\Scripts\Activate.ps1*
+      - .\.venv\Scripts\Activate.ps1*
+      # venv tools
+      - .venv\Scripts\python*
+      - .\.venv\Scripts\python*
+      - .venv\Scripts\pip*
+      - .\.venv\Scripts\pip*
+      - .venv\Scripts\pylint*
+      - .\.venv\Scripts\pylint*
+      # tests, lint, packages
+      - python -m unittest*
+      - python3 -m unittest*
+      - pylint *
+      - python -m pip install -r requirements*
+      - pip install -r requirements*
+      - pip list*
+      # read-only file commands
+      - Get-Content *
+      - Get-ChildItem *
+      - Test-Path *
+      # docker
+      - docker-compose ps*
+      - docker-compose logs*
+      - docker-compose build*
+      - docker-compose up*
+    effect: allow

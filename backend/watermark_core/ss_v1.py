@@ -24,73 +24,24 @@ The function is pure: the only inputs are the audio, the bits, the keys, and the
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
 
 import numpy as np
 
-from .capacity import capacity_bits
+from .capacity import capacity_bits, min_duration_for_bits
 from .errors import InsufficientCapacity, InvalidPayload
 from .key_derivation import DerivedKeys, hkdf_expand
 from .profiles import DEFAULT_PROFILE_NAME, RobustnessProfile, validate_strength
+from .ss_v1_layout import PREAMBLE_BITS, Layout, make_layout
 from .types import AudioBuffer
 
 ALGORITHM_ID = "ss-v1"
-
-#: Length of the keyed synchronisation preamble that starts each copy, in bits.
-PREAMBLE_BITS = 32
 
 #: Lower bound of the SNR between original and watermarked audio in the default profile.
 MIN_SNR_DB = 30.0
 _SNR_MARGIN_DB = 0.05
 
-BAND_LOW_HZ = 1000.0
-BAND_HIGH_HZ = 12000.0
-_BAND_NYQUIST_FRACTION = 0.45
-
 #: RMS floor for the amplitude, so that near-silent audio still carries the watermark.
 _MIN_REFERENCE_RMS = 2.0**-12
-
-_MIN_FRAME_LEN = 256
-_MAX_FRAME_LEN = 8192
-_REFERENCE_FRAME_LEN = 2048
-_REFERENCE_RATE = 44100
-
-
-@dataclass(frozen=True)
-class Layout:
-    """Where the slots of an ``ss-v1`` watermark sit in an audio signal of a given size."""
-
-    frame_len: int
-    frame_count: int
-    bin_low: int
-    bin_high: int
-    spreading_factor: int
-
-    @property
-    def band_bins(self) -> int:
-        """Number of FFT bins in the band."""
-        return self.bin_high - self.bin_low
-
-    @property
-    def coeffs_per_frame(self) -> int:
-        """Real coefficients per frame (real and imaginary parts of the band bins)."""
-        return 2 * self.band_bins
-
-    @property
-    def slots(self) -> int:
-        """Number of bit slots in the whole signal."""
-        return (self.frame_count * self.coeffs_per_frame) // self.spreading_factor
-
-
-def make_layout(sample_rate: int, frames: int, spreading_factor: int) -> Layout:
-    """Compute the slot layout for ``frames`` samples per channel at ``sample_rate``."""
-    scaled = _REFERENCE_FRAME_LEN * sample_rate / _REFERENCE_RATE
-    frame_len = 2 ** round(math.log2(max(scaled, 1.0)))
-    frame_len = min(max(frame_len, _MIN_FRAME_LEN), _MAX_FRAME_LEN)
-    high_hz = min(BAND_HIGH_HZ, _BAND_NYQUIST_FRACTION * sample_rate)
-    bin_low = max(1, math.ceil(BAND_LOW_HZ * frame_len / sample_rate))
-    bin_high = max(bin_low, math.floor(high_hz * frame_len / sample_rate) + 1)
-    return Layout(frame_len, frames // frame_len, bin_low, bin_high, spreading_factor)
 
 
 def preamble_bits(keys: DerivedKeys) -> np.ndarray:
@@ -124,7 +75,7 @@ def _validate_bits(bits: np.ndarray) -> np.ndarray:
     return array.astype(np.uint8)
 
 
-class SpreadSpectrumEmbedder:
+class SpreadSpectrumEmbedder:  # pylint: disable=too-few-public-methods
     """``ss-v1`` Embedder."""
 
     algorithm_id = ALGORITHM_ID
@@ -144,7 +95,7 @@ class SpreadSpectrumEmbedder:
         validate_strength(profile.strength)
         payload_bits = _validate_bits(bits)
         layout = make_layout(audio.sample_rate, audio.frames, profile.spreading_factor)
-        self._check_capacity(audio, payload_bits.size, profile, layout)
+        self._check_capacity(audio, payload_bits.size, profile)
 
         sequence = np.concatenate([preamble_bits(keys), payload_bits])
         pattern = self._pattern(sequence, keys, layout)
@@ -158,20 +109,12 @@ class SpreadSpectrumEmbedder:
         return AudioBuffer(samples, audio.sample_rate, audio.source)
 
     @staticmethod
-    def _check_capacity(
-        audio: AudioBuffer, bit_count: int, profile: RobustnessProfile, layout: Layout
-    ) -> None:
-        formula = capacity_bits(audio.duration_s, profile)
-        physical = max(0, layout.slots - PREAMBLE_BITS)
-        if bit_count <= formula and bit_count <= physical:
+    def _check_capacity(audio: AudioBuffer, bit_count: int, profile: RobustnessProfile) -> None:
+        capacity = capacity_bits(audio.duration_s, profile, audio.sample_rate)
+        if bit_count <= capacity:
             return
-        duration = bit_count / profile.net_bit_rate
-        while capacity_bits(duration, profile) < bit_count:
-            duration = math.nextafter(duration, math.inf)
-        coeffs_needed = (PREAMBLE_BITS + bit_count) * layout.spreading_factor
-        frames_needed = -(-coeffs_needed // max(layout.coeffs_per_frame, 1))
-        duration = max(duration, frames_needed * layout.frame_len / audio.sample_rate)
-        raise InsufficientCapacity(min(formula, physical), bit_count, duration)
+        minimum = min_duration_for_bits(bit_count, profile, audio.sample_rate)
+        raise InsufficientCapacity(capacity, bit_count, minimum)
 
     @staticmethod
     def _pattern(sequence: np.ndarray, keys: DerivedKeys, layout: Layout) -> np.ndarray:

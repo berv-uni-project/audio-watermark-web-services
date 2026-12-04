@@ -41,7 +41,8 @@ from .codec import HEADER_CODED_BITS, Payload, decode, encode, stream_length_bit
 from .errors import DecodeFailed, WatermarkError
 from .key_derivation import DerivedKeys
 from .profiles import DEFAULT_PROFILE_NAME, RobustnessProfile, get_profile
-from .ss_v1 import ALGORITHM_ID, PREAMBLE_BITS, chip_matrix, make_layout, preamble_bits
+from .ss_v1 import ALGORITHM_ID, chip_matrix, preamble_bits
+from .ss_v1_layout import PREAMBLE_BITS, make_layout
 from .types import AudioBuffer, ExtractResult, ExtractStatus
 
 #: Seconds from the start of the audio in which the blind search looks for a preamble.
@@ -50,8 +51,8 @@ SYNC_SPAN_S = 12.0
 #: Threshold floor for the z-score of the preamble correlation.
 _MIN_THRESHOLD = 4.5
 
-#: How far around a first hit the frame offset is refined, in samples.
-_REFINE_RADIUS = 3
+#: Number of strongest preamble hits that are tried in order.
+_SYNC_CANDIDATES = 3
 
 #: Number of period candidates that are tried when one copy does not decode alone.
 _PERIOD_CANDIDATES = 4
@@ -120,7 +121,7 @@ def _threshold(trials: int) -> float:
     return max(_MIN_THRESHOLD, math.sqrt(2.0 * math.log(max(trials, 2))))
 
 
-class _Combiner:
+class _Combiner:  # pylint: disable=too-few-public-methods
     """Soft-decision combination of whole copies on a slot grid."""
 
     def __init__(self, slots: np.ndarray, keys: DerivedKeys, spreading_factor: int) -> None:
@@ -148,11 +149,20 @@ class _Combiner:
         return total
 
 
+@dataclass(frozen=True)
+class _SlotGrid:
+    """Slot combiner, preamble z-score per slot, and the slot of the first preamble hit."""
+
+    combiner: _Combiner
+    scores: np.ndarray
+    first_slot: int
+
+
 def _hard(soft: np.ndarray) -> np.ndarray:
     return (soft > 0).astype(np.uint8)
 
 
-class SpreadSpectrumExtractor:
+class SpreadSpectrumExtractor:  # pylint: disable=too-few-public-methods
     """``ss-v1`` Extractor."""
 
     algorithm_id = ALGORITHM_ID
@@ -209,10 +219,8 @@ class SpreadSpectrumExtractor:
         layout = make_layout(sample_rate, residual.size, profile.spreading_factor)
         offset = (-shift) % layout.frame_len
         template = self._template(keys, profile)
-        sync = self._scan(residual, sample_rate, profile, template, [offset])
-        if sync is None:
-            return _Outcome(_not_found(_NO_SIGNAL_BER), False)
-        return self._recover(residual, sample_rate, sync, template, keys, profile)
+        syncs = self._scan(residual, sample_rate, profile, template, [offset])
+        return self._recover_any(residual, sample_rate, syncs, template, keys, profile)
 
     def _blind(
         self, mono: np.ndarray, sample_rate: int, keys: DerivedKeys, profile: RobustnessProfile
@@ -223,10 +231,27 @@ class SpreadSpectrumExtractor:
         minimum = (template.size // max(layout.coeffs_per_frame, 1) + 3) * layout.frame_len
         head = mono[: max(span, minimum) + layout.frame_len]
         offsets = list(range(layout.frame_len))
-        sync = self._scan(head, sample_rate, profile, template, offsets)
-        if sync is None:
-            return _Outcome(_not_found(_NO_SIGNAL_BER), False)
-        return self._recover(mono, sample_rate, sync, template, keys, profile)
+        syncs = self._scan(head, sample_rate, profile, template, offsets)
+        return self._recover_any(mono, sample_rate, syncs, template, keys, profile)
+
+    def _recover_any(  # noqa: PLR0913
+        self,
+        mono: np.ndarray,
+        sample_rate: int,
+        syncs: list[_Sync],
+        template: np.ndarray,
+        keys: DerivedKeys,
+        profile: RobustnessProfile,
+    ) -> _Outcome:
+        """Try the preamble hits in order of strength; the first that decodes wins."""
+        best = _Outcome(_not_found(_NO_SIGNAL_BER), False)
+        for sync in syncs:
+            outcome = self._recover(mono, sample_rate, sync, template, keys, profile)
+            if outcome.result.status is not ExtractStatus.NOT_FOUND:
+                return outcome
+            if outcome.result.ber_estimate < best.result.ber_estimate or not best.found_sync:
+                best = outcome
+        return best
 
     @staticmethod
     def _template(keys: DerivedKeys, profile: RobustnessProfile) -> np.ndarray:
@@ -241,14 +266,20 @@ class SpreadSpectrumExtractor:
         profile: RobustnessProfile,
         template: np.ndarray,
         offsets: list[int],
-    ) -> _Sync | None:
-        """Return the best preamble hit over ``offsets``, or None if no score passes."""
+    ) -> list[_Sync]:
+        """Return the best preamble hits over all ``offsets``, strongest first.
+
+        Every offset is probed, because the first score above the threshold can be a chance
+        peak at a wrong offset. The strongest few are kept and tried in order.
+        """
         factor = profile.spreading_factor
         first = _spectral_stream(mono, offsets[0], sample_rate, factor)
         if first is None or first.values.size < template.size:
-            return None
-        trials = len(offsets) * (first.values.size - template.size + 1)
-        threshold = _threshold(trials)
+            return []
+        # The acceptance floor must not grow with the audio length: a longer signal only adds
+        # copies, so it must never hide a preamble that a shorter cut shows. A chance peak is
+        # rejected later, because the header and the Integrity_Tag have to decode.
+        threshold = _MIN_THRESHOLD
 
         def probe(offset: int) -> _Sync | None:
             stream = _spectral_stream(mono, offset, sample_rate, factor)
@@ -258,17 +289,13 @@ class SpreadSpectrumExtractor:
             position = int(np.argmax(z))
             return _Sync(offset, position, float(z[position]))
 
+        hits: list[_Sync] = []
         for offset in offsets:
             hit = probe(offset)
-            if hit is None or hit.score < threshold:
-                continue
-            lowest = max(0, offset - _REFINE_RADIUS)
-            for neighbour in range(lowest, offset + _REFINE_RADIUS + 1):
-                other = probe(neighbour) if neighbour != offset else None
-                if other is not None and other.score > hit.score:
-                    hit = other
-            return hit
-        return None
+            if hit is not None and hit.score >= threshold:
+                hits.append(hit)
+        hits.sort(key=lambda h: (-h.score, h.offset))
+        return hits[:_SYNC_CANDIDATES]
 
     # -- recovery -----------------------------------------------------------------------------
 
@@ -281,27 +308,25 @@ class SpreadSpectrumExtractor:
         keys: DerivedKeys,
         profile: RobustnessProfile,
     ) -> _Outcome:
-        factor = profile.spreading_factor
-        stream = _spectral_stream(mono, sync.offset, sample_rate, factor)
-        if stream is None:
+        grid = _slot_grid(mono, sample_rate, sync, template, keys, profile.spreading_factor)
+        if grid is None:
             return _Outcome(_not_found(_NO_SIGNAL_BER), False)
-        phase, first_slot = sync.position % factor, sync.position // factor
-        total = (stream.values.size - phase) // factor
-        slots = stream.values[phase : phase + total * factor].reshape(total, factor)
-        combiner = _Combiner(slots, keys, factor)
-        scores = _z_series(stream, template)[phase::factor]
 
         header_slots = PREAMBLE_BITS + HEADER_CODED_BITS
         sync_ber = _NO_SIGNAL_BER
-        for starts in self._start_candidates(first_slot, scores, total, header_slots):
-            soft = combiner.soft(starts, header_slots)
+        for starts in self._start_candidates(
+            grid.first_slot, grid.scores, grid.combiner.total_slots, header_slots
+        ):
+            soft = grid.combiner.soft(starts, header_slots)
             if soft is None:
                 continue
             sync_ber = min(sync_ber, _preamble_ber(soft, keys))
             copy_length = self._copy_length(soft, profile)
             if copy_length is None:
                 continue
-            outcome = self._decode_copies(combiner, first_slot, copy_length, keys, profile)
+            outcome = self._decode_copies(
+                grid.combiner, grid.first_slot, copy_length, keys, profile
+            )
             if outcome is not None:
                 return _Outcome(outcome, True)
         return _Outcome(_not_found(sync_ber), True)
@@ -353,6 +378,25 @@ class SpreadSpectrumExtractor:
         return ExtractResult(
             status, payload.payload_type, payload.data, ber, payload.corrected_symbols
         )
+
+
+def _slot_grid(
+    mono: np.ndarray,
+    sample_rate: int,
+    sync: _Sync,
+    template: np.ndarray,
+    keys: DerivedKeys,
+    factor: int,
+) -> _SlotGrid | None:
+    """Return the slot grid of the stream that starts at the preamble hit ``sync``."""
+    stream = _spectral_stream(mono, sync.offset, sample_rate, factor)
+    if stream is None:
+        return None
+    phase, first_slot = sync.position % factor, sync.position // factor
+    total = (stream.values.size - phase) // factor
+    slots = stream.values[phase : phase + total * factor].reshape(total, factor)
+    scores = _z_series(stream, template)[phase::factor]
+    return _SlotGrid(_Combiner(slots, keys, factor), scores, first_slot)
 
 
 def _preamble_ber(soft: np.ndarray, keys: DerivedKeys) -> float:

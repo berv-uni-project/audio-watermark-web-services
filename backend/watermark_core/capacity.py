@@ -1,6 +1,8 @@
 """Capacity_Estimator (Requirements 16.3 and 16.4).
 
-Capacity is ``floor(duration * net_bit_rate) - overhead``. The bits that a Payload needs are
+Capacity is ``floor(duration * net_bit_rate) - overhead``. When the sample rate is known, it is
+also limited by the physical slot count of the ``ss-v1`` layout (:mod:`.ss_v1_layout`), and the
+Embedder and the estimator share that one definition. The bits that a Payload needs are
 the Reed-Solomon coded length of header, body, and Integrity_Tag, using the ``ss-v1`` layout
 from the design document ("Binary payload layout").
 
@@ -17,6 +19,7 @@ from fractions import Fraction
 
 from .errors import InsufficientCapacity, InvalidPayload
 from .profiles import RobustnessProfile
+from .ss_v1_layout import min_frames_for_bits, physical_capacity_bits
 from .types import ImageMode, PayloadType
 
 #: Header fields in order, as ``(name, size in bits)``. The sizes match the design table.
@@ -48,6 +51,8 @@ REFERENCE_BODY_BITS = 64
 #: synchronisation pattern is not part of the layout table, so it is zero until the embedder
 #: defines it. Set it there and the capacity formula picks it up.
 CAPACITY_OVERHEAD_BITS = 0
+
+_FRAME_EPSILON = 1e-6
 
 _PALETTE_ENTRY_BITS = 24
 _MAX_PALETTE_COLOURS = 256
@@ -132,11 +137,50 @@ def _image_body_bits(payload: PayloadDescription) -> int:
     return bits
 
 
-def capacity_bits(duration_s: float, profile: RobustnessProfile) -> int:
-    """Return ``floor(duration * net_bit_rate) - overhead``, never below zero."""
+def _frames(duration_s: float, sample_rate: int) -> int:
+    """Whole samples in ``duration_s`` seconds. The epsilon absorbs ``frames / rate * rate``."""
+    return math.floor(duration_s * sample_rate + _FRAME_EPSILON)
+
+
+def capacity_bits(
+    duration_s: float, profile: RobustnessProfile, sample_rate: int | None = None
+) -> int:
+    """Return the bits that ``duration_s`` seconds of audio can carry, never below zero.
+
+    The rate-based figure is ``floor(duration * net_bit_rate) - overhead``. When ``sample_rate``
+    is given, the ``ss-v1`` slot count of the signal is a second limit, and the smaller of the
+    two is returned. The Embedder passes the sample rate, so what it accepts and what it reports
+    equal what the estimator computes. Without a sample rate only the rate-based figure applies.
+    """
     if not math.isfinite(duration_s) or duration_s < 0:
         raise ValueError("duration_s must be a non-negative finite number")
-    return max(0, math.floor(duration_s * profile.net_bit_rate) - CAPACITY_OVERHEAD_BITS)
+    rate_based = max(0, math.floor(duration_s * profile.net_bit_rate) - CAPACITY_OVERHEAD_BITS)
+    if sample_rate is None:
+        return rate_based
+    physical = physical_capacity_bits(
+        sample_rate, _frames(duration_s, sample_rate), profile.spreading_factor
+    )
+    return min(rate_based, physical)
+
+
+def min_duration_for_bits(
+    needed: int, profile: RobustnessProfile, sample_rate: int | None = None
+) -> float:
+    """Return the shortest duration in seconds whose capacity holds ``needed`` bits.
+
+    This is the capacity for one copy of the encoded Payload (Requirements 6.9 and 16.4). It does
+    not include extra copies: Requirement 8.9 repeats copies only where the audio is longer
+    than one copy, so a single copy is the valid minimum. Extra copies raise the recovery rate
+    after attacks, and the Robustness_Suite reports that rate.
+    """
+    duration = (needed + CAPACITY_OVERHEAD_BITS) / profile.net_bit_rate
+    if sample_rate is not None:
+        frames = min_frames_for_bits(sample_rate, needed, profile.spreading_factor)
+        duration = max(duration, frames / sample_rate)
+    # Floating-point division can land just under the exact value, so step up until it fits.
+    while capacity_bits(duration, profile, sample_rate) < needed:
+        duration = math.nextafter(duration, math.inf)
+    return duration
 
 
 def required_bits(payload: PayloadDescription, profile: RobustnessProfile) -> int:
@@ -146,36 +190,39 @@ def required_bits(payload: PayloadDescription, profile: RobustnessProfile) -> in
     return header + body_and_tag
 
 
-def min_duration_s(payload: PayloadDescription, profile: RobustnessProfile) -> float:
+def min_duration_s(
+    payload: PayloadDescription, profile: RobustnessProfile, sample_rate: int | None = None
+) -> float:
     """Return the shortest duration in seconds whose capacity holds the Payload."""
-    needed = required_bits(payload, profile)
-    duration = (needed + CAPACITY_OVERHEAD_BITS) / profile.net_bit_rate
-    # Floating-point division can land just under the exact value, so step up until it fits.
-    while capacity_bits(duration, profile) < needed:
-        duration = math.nextafter(duration, math.inf)
-    return duration
+    return min_duration_for_bits(required_bits(payload, profile), profile, sample_rate)
 
 
 def check(
-    duration_s: float, payload: PayloadDescription, profile: RobustnessProfile
+    duration_s: float,
+    payload: PayloadDescription,
+    profile: RobustnessProfile,
+    sample_rate: int | None = None,
 ) -> CapacityResult:
     """Compare the capacity of ``duration_s`` seconds of audio with the Payload's needs."""
-    capacity = capacity_bits(duration_s, profile)
+    capacity = capacity_bits(duration_s, profile, sample_rate)
     needed = required_bits(payload, profile)
     return CapacityResult(
         duration_s=duration_s,
         capacity_bits=capacity,
         required_bits=needed,
-        min_duration_s=min_duration_s(payload, profile),
+        min_duration_s=min_duration_for_bits(needed, profile, sample_rate),
         fits=needed <= capacity,
     )
 
 
 def ensure_fits(
-    duration_s: float, payload: PayloadDescription, profile: RobustnessProfile
+    duration_s: float,
+    payload: PayloadDescription,
+    profile: RobustnessProfile,
+    sample_rate: int | None = None,
 ) -> CapacityResult:
     """Return the check result, or raise ``InsufficientCapacity`` when the Payload does not fit."""
-    result = check(duration_s, payload, profile)
+    result = check(duration_s, payload, profile, sample_rate)
     if not result.fits:
         raise InsufficientCapacity(
             result.capacity_bits, result.required_bits, result.min_duration_s

@@ -74,7 +74,7 @@ Property-based tests use Hypothesis, with at least 100 examples each, and each c
     - **Property 17: Format detection relies on content, not extension**
     - **Validates: Requirements 9.3**
 
-- [ ] 4. watermark_core: algorithms and Robustness_Suite
+- [x] 4. watermark_core: algorithms and Robustness_Suite
   - [x] 4.1 Implement the `ss-v1` Embedder
     - Keyed spread-spectrum in the chosen transform band, sync preamble, repetition of copies along the timeline, same bits in every channel, SNR clamp of at least 30 dB in the default profile, strength range validation, `insufficient_capacity` with capacity and minimum duration
     - _Requirements: 6.1, 6.4, 6.5, 6.7, 6.8, 6.9, 6.15, 6.18, 8.9_
@@ -88,55 +88,55 @@ Property-based tests use Hypothesis, with at least 100 examples each, and each c
     - Register `qim-v1` only through the registry interface, without implementing it unless benchmarks justify it
     - _Requirements: 6.16, 6.17, 6.18, 6.19, 6.20_
 
-  - [ ] 4.4 Write property test for embed-extract round trip
+  - [x] 4.4 Write property test for embed-extract round trip
     - **Property 2: Embed-extract round trip across algorithms**
     - **Validates: Requirements 6.10, 6.11, 6.13, 6.16, 6.17, 6.19**
 
-  - [ ] 4.5 Write property test for determinism
+  - [x] 4.5 Write property test for determinism
     - **Property 3: Embedding is deterministic**
     - **Validates: Requirements 6.15**
 
-  - [ ] 4.6 Write property test for audio metadata preservation
+  - [x] 4.6 Write property test for audio metadata preservation
     - **Property 5: Audio metadata is preserved**
     - **Validates: Requirements 6.6, 9.4**
 
-  - [ ] 4.7 Write property test for the SNR floor
+  - [x] 4.7 Write property test for the SNR floor
     - **Property 6: Default profile meets the SNR floor**
     - **Validates: Requirements 6.7**
 
-  - [ ] 4.8 Write property test for strength validation
+  - [x] 4.8 Write property test for strength validation
     - **Property 7: Strength validation matches the documented range**
     - **Validates: Requirements 6.8**
 
-  - [ ] 4.9 Write property test for insufficient capacity
+  - [x] 4.9 Write property test for insufficient capacity
     - **Property 8: Insufficient capacity is reported consistently**
     - **Validates: Requirements 6.9**
 
-  - [ ] 4.10 Write property test for text round trip
+  - [x] 4.10 Write property test for text round trip
     - **Property 10: Text round trip preserves non-ASCII content**
     - **Validates: Requirements 7.4**
 
-  - [ ] 4.11 Write property test for verification status
+  - [x] 4.11 Write property test for verification status
     - **Property 11: Verification status reflects key correctness and tampering**
     - **Validates: Requirements 8.1, 8.2, 8.3, 8.4**
 
-  - [ ] 4.12 Write property test for synchronisation search
+  - [x] 4.12 Write property test for synchronisation search
     - **Property 12: Synchronisation search survives cropping and shifting**
     - **Validates: Requirements 8.8**
 
-  - [ ] 4.13 Write property test for repeated copies
+  - [x] 4.13 Write property test for repeated copies
     - **Property 13: Repeated copies improve or preserve recovery**
     - **Validates: Requirements 8.9**
 
-  - [ ] 4.14 Implement the Robustness_Suite and benchmark
+  - [x] 4.14 Implement the Robustness_Suite and benchmark
     - Attack set (MP3/AAC 128 kbps, resample, scale 0.5/2.0, AWGN 30 dB, 10 percent truncation, 1 s deletion, low-pass 8 kHz, 8-bit requantisation), default Attack_Profile, reference corpus, smoke subset, 95 percent recovery gate, report of measured Net_Bit_Rate and recovery per profile
     - _Requirements: 8.5, 8.6, 8.7, 8.14, 16.2, 16.20_
 
-  - [ ] 4.15 Write unit and structural tests for the core
+  - [x] 4.15 Write unit and structural tests for the core
     - Port existing `test_embedder.py` cases to pytest, import-lint test that fails on FastAPI/Pydantic/SQLAlchemy/Celery/boto3 imports in `watermark_core`, dummy-handler test proving Embedder and Extractor are unchanged
     - _Requirements: 9.7, 9.9, 17.2, 17.15_
 
-- [ ] 5. Checkpoint - Ensure all tests pass
+- [-] 5. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 6. Backend shared modules
@@ -210,7 +210,7 @@ Property-based tests use Hypothesis, with at least 100 examples each, and each c
     - **Property 16: Watermark_Key minimum length is enforced**
     - **Validates: Requirements 8.13**
 
-  - [ ]* 7.11 Write property test for size caps
+  - [ ] 7.11 Write property test for size caps
     - **Property 19: Upload size caps are enforced per asset type**
     - **Validates: Requirements 4.5, 16.12**
 
@@ -283,7 +283,7 @@ Property-based tests use Hypothesis, with at least 100 examples each, and each c
     - **Property 33: Stuck Jobs time out**
     - **Validates: Requirements 5.7, 5.11**
 
-  - [ ]* 8.7 Write property test for typed failures
+  - [ ] 8.7 Write property test for typed failures
     - **Property 34: Domain failures are typed, not returned as strings**
     - **Validates: Requirements 5.3, 5.4**
 
