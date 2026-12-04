@@ -691,6 +691,23 @@
         "executionId": "b28a2353-1ca5-482b-b85f-97a5f5df38d2",
         "chatSessionId": "sess_87dcac57-9336-4fa5-8055-6d0ba47a31ee",
         "timestamp": 1796396369711
+      },
+      {
+        "executionId": "e664968b-57df-4862-8445-cfd28026719c",
+        "chatSessionId": "sess_bb21920f-9565-424e-976d-92294d4dbea8",
+        "timestamp": 1796398549192
+      },
+      {
+        "executionId": "e664968b-57df-4862-8445-cfd28026719c",
+        "chatSessionId": "sess_bb21920f-9565-424e-976d-92294d4dbea8",
+        "timestamp": 1796399114135
+      }
+    ],
+    "7.14 Implement Job create, list, and get": [
+      {
+        "executionId": "848fd7a3-c716-4edf-9e19-c0898488b904",
+        "chatSessionId": "sess_f0d39d51-ae77-43cc-9efc-9cdbd0ce9928",
+        "timestamp": 1796399135436
       }
     ]
   }

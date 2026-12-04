@@ -1,0 +1,53 @@
+{
+  "name": "docs-ci-sync",
+  "description": "Small, incremental sync of docs, steering and CI with the changes since a base ref. Run manually after each task or PR.",
+  "inputs": {
+    "base_ref": "string (optional; git ref to diff against; empty means auto-detect)"
+  },
+  "steps": [
+    {
+      "type": "step",
+      "id": "setup",
+      "agent": "wf-coder",
+      "effortLevel": "low",
+      "prompt": "Repo: d:/Projects/audio-watermark-web-services. Use git -C d:/Projects/audio-watermark-web-services for every git command. Never push, never force, never stash, reset or checkout files; leave the user's other uncommitted changes untouched.\n\nTask: prepare a docs/steering/CI sync branch.\n1. Record the current branch and HEAD sha, and run git status --short to note existing uncommitted changes (leave them alone).\n2. Determine the base ref. Optional user input base_ref: '{{base_ref}}'. If it is non-empty, use it. Otherwise use the last commit that touched any of: docs/, README*, .kiro/steering/, .kiro/specs/watermark-platform-modernisation/, .github/workflows/, .gitlab-ci.yml (git log -1 --format=%H -- <those paths>). If no such commit exists, use git merge-base HEAD main (try main, master, origin/main in that order). Resolve it to a sha.\n3. Create and switch to a new branch docs-ci-sync-<yyyy-mm-dd> (today's date; append -2, -3 if it exists) from the currently checked-out commit with git switch -c. No worktree.\n4. Create the directory d:/Projects/audio-watermark-web-services/.agents/tasks/docs-ci-sync/ and delete review.json and review.md there if they exist from an earlier run.\n5. Write d:/Projects/audio-watermark-web-services/.agents/tasks/docs-ci-sync/state.md with: base sha, branch name, starting HEAD sha, and the list of pre-existing uncommitted files.\nFinal message: base sha, branch name, starting HEAD sha."
+    },
+    {
+      "type": "repeat",
+      "id": "sync-loop",
+      "maxIterations": 2,
+      "onMaxIterations": "pause",
+      "stopCondition": {
+        "fileCheck": {
+          "path": "d:/Projects/audio-watermark-web-services/.agents/tasks/docs-ci-sync/review.json",
+          "jsonPath": "verdict",
+          "value": "APPROVED"
+        }
+      },
+      "steps": [
+        {
+          "type": "step",
+          "id": "sync",
+          "agent": "wf-coder",
+          "prompt": "Repo: d:/Projects/audio-watermark-web-services. Use git -C d:/Projects/audio-watermark-web-services for every git command. Read the base sha and branch from d:/Projects/audio-watermark-web-services/.agents/tasks/docs-ci-sync/state.md and make sure that branch is checked out. Edit files only on that branch. Never push, never force, never touch the user's other uncommitted changes: stage only the files you edited by explicit path (never git add -A or git commit -a).\n\nTask: Inspect the diff since the base (git diff <base>..HEAD, and git log <base>..HEAD) and update only what those changes make stale, in small reviewable edits:\n(a) documentation under docs/ and READMEs;\n(b) steering: the project rule content and files in .kiro/steering/, and the task status in .kiro/specs/watermark-platform-modernisation/ when applicable;\n(c) CI: .github/workflows/ (python.yml, docker.yml, security.yml, codeql-analysis.yml) and .gitlab-ci.yml, kept in step with backend/ changes only (new tests, linters, requirements files, Python version). backend/ currently has no CI job; add or adjust one only when backend/ changes justify it. Do not propose unrelated new jobs.\nIf nothing is stale, make no changes and no commits, and say so in your final message.\n\nConstraints from the project rule: backend/ is the new code; Makefile targets are stubs, do not rely on them; pin exact versions in requirements files; never commit secrets or .venv, .hypothesis, .pytest_cache, .ruff_cache; do not change ruff target-version in pyproject.toml.\n\nCommit in small commits per area (docs, steering, CI) with clear messages. When CI or backend config files changed, run from d:/Projects/audio-watermark-web-services/backend using d:/Projects/audio-watermark-web-services/backend/.venv/Scripts/python.exe: -m ruff check . and -m pytest -m \"not slow\"; also confirm every changed YAML file parses. Record what you ran and the results in the commit messages.\n\nIf d:/Projects/audio-watermark-web-services/.agents/tasks/docs-ci-sync/review.json exists, read it and the document at its reviewDoc path and fix every finding instead of redoing the sync. The loop stops when that review.json has verdict APPROVED. Final message: what changed per area and what you left alone."
+        },
+        {
+          "type": "step",
+          "id": "review",
+          "agent": "wf-code-reviewer",
+          "artifacts": {
+            "review": "d:/Projects/audio-watermark-web-services/.agents/tasks/docs-ci-sync/review.json"
+          },
+          "prompt": "Review the sync branch in d:/Projects/audio-watermark-web-services (git -C d:/Projects/audio-watermark-web-services). Read the base sha and branch from d:/Projects/audio-watermark-web-services/.agents/tasks/docs-ci-sync/state.md and review git diff <base>..HEAD limited to the commits made on the sync branch. Task being reviewed: inspect the diff since the base and update only what the changes make stale in documentation (docs/, READMEs), steering (project rule content, .kiro/steering/, tasks status in .kiro/specs/watermark-platform-modernisation/) and CI (.github/workflows/*, .gitlab-ci.yml, kept in step with backend/ changes only; no unrelated new jobs). Check: edits are small and per-area commits, nothing unrelated changed, no secrets or local artifacts committed, ruff target-version unchanged, versions pinned, YAML valid, nothing pushed. If nothing was stale, no commits is a correct result. Read the coder's recorded results in the commit messages; do not re-run the suites. Write your review document to d:/Projects/audio-watermark-web-services/.agents/tasks/docs-ci-sync/review.md, then d:/Projects/audio-watermark-web-services/.agents/tasks/docs-ci-sync/review.json as {\"verdict\": \"APPROVED\" | \"CHANGES_REQUESTED\", \"findings\": [...], \"reviewDoc\": \"d:/Projects/audio-watermark-web-services/.agents/tasks/docs-ci-sync/review.md\"}. Convey your verdict only by writing d:/Projects/audio-watermark-web-services/.agents/tasks/docs-ci-sync/review.json. When you finish, always call send_message with severity 'success', whatever the verdict."
+        }
+      ]
+    },
+    {
+      "type": "step",
+      "id": "report",
+      "agent": "wf-coder",
+      "effortLevel": "low",
+      "prompt": "Read d:/Projects/audio-watermark-web-services/.agents/tasks/docs-ci-sync/state.md, d:/Projects/audio-watermark-web-services/.agents/tasks/docs-ci-sync/review.json and the git log of the sync branch (git -C d:/Projects/audio-watermark-web-services log <base>..HEAD). Make no edits. Final message, the report for the user: the branch name, the commits made per area (docs, steering, CI), what was left alone, the checks run and their results, the review verdict, or 'nothing was stale, no changes made'. End by saying the branch is left for the user to review and merge; nothing was pushed."
+    }
+  ]
+}

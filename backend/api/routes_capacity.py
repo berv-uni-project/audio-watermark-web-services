@@ -7,6 +7,8 @@ duration, and maps core errors to HTTP.
 
 from __future__ import annotations
 
+# ruff sorts `api` with the third-party imports, which pylint reports. Ruff is authoritative.
+# pylint: disable=wrong-import-order
 from typing import Annotated
 
 from api.auth import UserIdentity, get_current_user

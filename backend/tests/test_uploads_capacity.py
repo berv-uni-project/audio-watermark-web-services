@@ -207,7 +207,9 @@ def test_capacity_invalid_requests_are_422(client_factory, body) -> None:  # noq
 
 def test_capacity_from_stored_audio_key(client_factory) -> None:  # noqa: ANN001
     key = "uploads/user-a/x.wav"
-    storage = FakeStorage({key: _wav(30), "uploads/user-b/x.wav": _wav(1), "uploads/user-a/bad": b"no"})
+    storage = FakeStorage(
+        {key: _wav(30), "uploads/user-b/x.wav": _wav(1), "uploads/user-a/bad": b"no"}
+    )
     client = client_factory(storage)
     payload = {"payload_type": "text", "byte_length": 10}
     ok = client.post("/capacity", json={"audio_key": key, "payload": payload}, headers=_auth("a"))
@@ -216,8 +218,11 @@ def test_capacity_from_stored_audio_key(client_factory) -> None:  # noqa: ANN001
     other = client.post("/capacity", json={"audio_key": "uploads/user-b/x.wav", "payload": payload},
                         headers=_auth("a"))
     assert other.status_code == 403
-    missing = client.post("/capacity", json={"audio_key": "uploads/user-a/none", "payload": payload},
-                          headers=_auth("a"))
+    missing = client.post(
+        "/capacity",
+        json={"audio_key": "uploads/user-a/none", "payload": payload},
+        headers=_auth("a"),
+    )
     assert missing.status_code == 404
     bad = client.post("/capacity", json={"audio_key": "uploads/user-a/bad", "payload": payload},
                       headers=_auth("a"))

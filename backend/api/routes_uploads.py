@@ -7,6 +7,8 @@ creation checks the stored object again (task 7.14, Requirement 4.5).
 
 from __future__ import annotations
 
+# ruff sorts `api` with the third-party imports, which pylint reports. Ruff is authoritative.
+# pylint: disable=wrong-import-order
 import uuid
 from typing import Annotated
 

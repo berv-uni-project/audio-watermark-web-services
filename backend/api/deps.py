@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+# ruff sorts `api` with the third-party imports, which pylint reports. Ruff is authoritative.
+# pylint: disable=wrong-import-order
 from api.settings import Settings
 from api.storage import Storage, storage_from_settings
 from fastapi import Request
