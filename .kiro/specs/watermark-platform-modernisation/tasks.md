@@ -238,7 +238,7 @@ Property-based tests use Hypothesis, with at least 100 examples each, and each c
     - **Property 30: Idempotent Job creation returns the first Job**
     - **Validates: Requirements 5.10**
 
-  - [-] 7.18 Implement Reference_Mode and reference deletion
+  - [ ] 7.18 Implement Reference_Mode and reference deletion
     - Store full-resolution image under the owner prefix, generate Reference_ID, embed only the ID, gate the stored-image URL on `verified`, `DELETE /references/{id}`, configurable retention
     - _Requirements: 16.13, 16.14, 16.15, 16.16, 16.17, 16.18_
 
