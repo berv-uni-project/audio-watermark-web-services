@@ -51,6 +51,7 @@ from api.json_logging import configure_logging, request_id_var
 from api.metrics import Metrics
 from api.ratelimit import RateLimiter, RateLimitExceeded, rate_limit_exceeded_handler
 from api.routes_capacity import router as capacity_router
+from api.routes_references import router as references_router
 from api.routes_uploads import router as uploads_router
 from api.settings import Settings, get_settings
 from api.storage import Storage, storage_from_settings
@@ -61,6 +62,7 @@ from fastapi.security import HTTPBearer
 from pydantic import BaseModel
 from redis.exceptions import RedisError
 from sqlalchemy import create_engine, text
+from sqlalchemy.orm import Session, sessionmaker
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -301,6 +303,7 @@ def _build_router(
 
     protected.include_router(uploads_router)
     protected.include_router(capacity_router)
+    protected.include_router(references_router)
 
     return public, protected
 
@@ -314,6 +317,7 @@ def create_app(  # pylint: disable=too-many-arguments
     registry: FormatRegistry | None = None,
     readiness_checks: Mapping[str, ReadinessCheck] | None = None,
     log_stream: TextIO | None = None,
+    session_factory: sessionmaker[Session] | None = None,
 ) -> FastAPI:
     """Build the application. Every collaborator can be replaced, which tests rely on."""
     settings = settings or get_settings()
@@ -356,6 +360,7 @@ def create_app(  # pylint: disable=too-many-arguments
     app.state.metrics = metrics
     app.state.redis = redis_client
     app.state.storage = storage
+    app.state.session_factory = session_factory
     app.state.registry = registry
 
     app.add_exception_handler(AuthenticationError, authentication_error_handler)
