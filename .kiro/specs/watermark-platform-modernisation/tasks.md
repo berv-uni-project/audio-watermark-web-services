@@ -222,7 +222,7 @@ Property-based tests use Hypothesis, with at least 100 examples each, and each c
     - **Property 22: Capacity arithmetic is consistent end to end**
     - **Validates: Requirements 16.3, 16.4, 16.7**
 
-  - [-] 7.14 Implement Job create, list, and get
+  - [ ] 7.14 Implement Job create, list, and get
     - `Idempotency-Key`, ownership prefix check (403), object existence check, capacity check (422 `insufficient_capacity`), owner filtering (404), 201 with status URL, enqueue only `job_id` and `owner_id`, short-lived Watermark_Key entry in Redis, download URL on finish, SHA-256 hashes on completion fields
     - _Requirements: 3.4, 3.5, 3.6, 4.3, 4.4, 4.8, 5.1, 5.8, 5.9, 5.10, 8.11, 8.12, 16.6, 16.7, 17.8, 17.9_
 
@@ -238,7 +238,7 @@ Property-based tests use Hypothesis, with at least 100 examples each, and each c
     - **Property 30: Idempotent Job creation returns the first Job**
     - **Validates: Requirements 5.10**
 
-  - [~] 7.18 Implement Reference_Mode and reference deletion
+  - [-] 7.18 Implement Reference_Mode and reference deletion
     - Store full-resolution image under the owner prefix, generate Reference_ID, embed only the ID, gate the stored-image URL on `verified`, `DELETE /references/{id}`, configurable retention
     - _Requirements: 16.13, 16.14, 16.15, 16.16, 16.17, 16.18_
 

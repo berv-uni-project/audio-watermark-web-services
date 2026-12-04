@@ -70,6 +70,7 @@ class Settings(BaseSettings):
     aws_ca_bundle: str | None = _env("AWS_CA_BUNDLE", default=None)  # type: ignore[assignment]
     presign_ttl_seconds: int = _env("PRESIGN_TTL_SECONDS", default=900, gt=0, le=604800)  # type: ignore[assignment]
     retention_days: int = _env("RETENTION_DAYS", default=30, gt=0)  # type: ignore[assignment]
+    reference_retention_days: int = _env("REFERENCE_RETENTION_DAYS", default=365, gt=0)  # type: ignore[assignment]
     lifecycle_days: int = _env("LIFECYCLE_DAYS", default=30, gt=0)  # type: ignore[assignment]
     lifecycle_prefix: Annotated[list[str], NoDecode] = _env(  # type: ignore[assignment]
         "LIFECYCLE_PREFIX", default_factory=lambda: ["uploads/", "results/"]
