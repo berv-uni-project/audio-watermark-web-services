@@ -6,6 +6,7 @@ Feature: watermark-platform-modernisation, Property 13: Repeated copies improve 
 from __future__ import annotations
 
 import numpy as np
+from _hypothesis import examples
 from hypothesis import given, settings
 from hypothesis import strategies as st
 from watermark_core import (
@@ -36,7 +37,8 @@ def _recovered(audio: AudioBuffer, keys) -> bool:
 
 
 # **Validates: Requirements 8.9**
-@settings(max_examples=100, deadline=None)
+# Example count comes from the Hypothesis profile (ci = 100, dev = fewer); see tests/_hypothesis.py.
+@settings(max_examples=examples(), deadline=None)
 @given(
     key=st.text(min_size=8, max_size=32),
     reference=st.integers(0, 2**64 - 1),

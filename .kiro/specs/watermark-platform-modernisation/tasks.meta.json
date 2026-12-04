@@ -49,6 +49,18 @@
       "status": "failed",
       "failingExample": "key='╞X|c\\U00019901wíú', reference=0, seed=4, noise_ratio=1.0, few=4 (4 copies verified, 6 copies of the same noisy signal not verified)",
       "lastRunTimestamp": 1796348808737
+    },
+    "6.6 Write property test for pre-signed URL expiry": {
+      "status": "passed",
+      "lastRunTimestamp": 1796392566416
+    },
+    "6.7 Write property test for endpoint separation": {
+      "status": "passed",
+      "lastRunTimestamp": 1796392586114
+    },
+    "6.5 Write property test for Settings_Loader": {
+      "status": "passed",
+      "lastRunTimestamp": 1796392626542
     }
   },
   "executionHistory": {
@@ -467,6 +479,21 @@
         "executionId": "8abb09f3-542e-4535-85e5-be2c344e3ee1",
         "chatSessionId": "sess_fbf60d49-0485-4563-ad68-fc69ddab17e1",
         "timestamp": 1796363387394
+      },
+      {
+        "executionId": "a6366e05-1cae-487c-b5e3-17d105077bef",
+        "chatSessionId": "sess_fbf60d49-0485-4563-ad68-fc69ddab17e1",
+        "timestamp": 1796378407780
+      },
+      {
+        "executionId": "7adcc191-9f31-4c6b-8d6f-178fae6a9d15",
+        "chatSessionId": "sess_fbf60d49-0485-4563-ad68-fc69ddab17e1",
+        "timestamp": 1796388392397
+      },
+      {
+        "executionId": "7adcc191-9f31-4c6b-8d6f-178fae6a9d15",
+        "chatSessionId": "sess_fbf60d49-0485-4563-ad68-fc69ddab17e1",
+        "timestamp": 1796391431941
       }
     ],
     "4. watermark_core: algorithms and Robustness_Suite": [
@@ -474,6 +501,97 @@
         "executionId": "b3f74ccb-99fc-44cd-83db-e6797e15438c",
         "chatSessionId": "sess_d494d86f-2ca0-406a-9d24-1b3fd2598418",
         "timestamp": 1796362051240
+      }
+    ],
+    "6.1 Implement the Settings_Loader": [
+      {
+        "executionId": "0f9b1a90-d253-44e7-9cc1-a93d52a7635c",
+        "chatSessionId": "sess_c4be0a0a-821e-4354-942f-fa5e430f1d5f",
+        "timestamp": 1796391797333
+      },
+      {
+        "executionId": "0f9b1a90-d253-44e7-9cc1-a93d52a7635c",
+        "chatSessionId": "sess_c4be0a0a-821e-4354-942f-fa5e430f1d5f",
+        "timestamp": 1796392528204
+      }
+    ],
+    "6.2 Implement redacting JSON logging": [
+      {
+        "executionId": "0f9b1a90-d253-44e7-9cc1-a93d52a7635c",
+        "chatSessionId": "sess_c4be0a0a-821e-4354-942f-fa5e430f1d5f",
+        "timestamp": 1796391798244
+      },
+      {
+        "executionId": "0f9b1a90-d253-44e7-9cc1-a93d52a7635c",
+        "chatSessionId": "sess_c4be0a0a-821e-4354-942f-fa5e430f1d5f",
+        "timestamp": 1796392528372
+      }
+    ],
+    "6.3 Implement SQLAlchemy models and the initial Alembic migration": [
+      {
+        "executionId": "0f9b1a90-d253-44e7-9cc1-a93d52a7635c",
+        "chatSessionId": "sess_c4be0a0a-821e-4354-942f-fa5e430f1d5f",
+        "timestamp": 1796391798601
+      },
+      {
+        "executionId": "0f9b1a90-d253-44e7-9cc1-a93d52a7635c",
+        "chatSessionId": "sess_c4be0a0a-821e-4354-942f-fa5e430f1d5f",
+        "timestamp": 1796392529247
+      }
+    ],
+    "6.4 Implement `storage.py`": [
+      {
+        "executionId": "0f9b1a90-d253-44e7-9cc1-a93d52a7635c",
+        "chatSessionId": "sess_c4be0a0a-821e-4354-942f-fa5e430f1d5f",
+        "timestamp": 1796391799548
+      },
+      {
+        "executionId": "0f9b1a90-d253-44e7-9cc1-a93d52a7635c",
+        "chatSessionId": "sess_c4be0a0a-821e-4354-942f-fa5e430f1d5f",
+        "timestamp": 1796392529557
+      }
+    ],
+    "6.5 Write property test for Settings_Loader": [
+      {
+        "executionId": "0f9b1a90-d253-44e7-9cc1-a93d52a7635c",
+        "chatSessionId": "sess_c4be0a0a-821e-4354-942f-fa5e430f1d5f",
+        "timestamp": 1796392534885
+      },
+      {
+        "executionId": "0f9b1a90-d253-44e7-9cc1-a93d52a7635c",
+        "chatSessionId": "sess_c4be0a0a-821e-4354-942f-fa5e430f1d5f",
+        "timestamp": 1796392642268
+      }
+    ],
+    "6.6 Write property test for pre-signed URL expiry": [
+      {
+        "executionId": "0f9b1a90-d253-44e7-9cc1-a93d52a7635c",
+        "chatSessionId": "sess_c4be0a0a-821e-4354-942f-fa5e430f1d5f",
+        "timestamp": 1796392535243
+      },
+      {
+        "executionId": "0f9b1a90-d253-44e7-9cc1-a93d52a7635c",
+        "chatSessionId": "sess_c4be0a0a-821e-4354-942f-fa5e430f1d5f",
+        "timestamp": 1796392642728
+      }
+    ],
+    "6.7 Write property test for endpoint separation": [
+      {
+        "executionId": "0f9b1a90-d253-44e7-9cc1-a93d52a7635c",
+        "chatSessionId": "sess_c4be0a0a-821e-4354-942f-fa5e430f1d5f",
+        "timestamp": 1796392536094
+      },
+      {
+        "executionId": "0f9b1a90-d253-44e7-9cc1-a93d52a7635c",
+        "chatSessionId": "sess_c4be0a0a-821e-4354-942f-fa5e430f1d5f",
+        "timestamp": 1796392643017
+      }
+    ],
+    "6. Backend shared modules": [
+      {
+        "executionId": "0f9b1a90-d253-44e7-9cc1-a93d52a7635c",
+        "chatSessionId": "sess_c4be0a0a-821e-4354-942f-fa5e430f1d5f",
+        "timestamp": 1796392643148
       }
     ]
   }

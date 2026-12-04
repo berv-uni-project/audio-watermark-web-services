@@ -8,6 +8,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from _hypothesis import examples
 from hypothesis import given, settings
 from hypothesis import strategies as st
 from watermark_core import (
@@ -52,7 +53,8 @@ def _embed(bits: np.ndarray, keys, seed: int) -> AudioBuffer:
 
 
 # **Validates: Requirements 8.8**
-@settings(max_examples=100, deadline=None)
+# Example count comes from the Hypothesis profile (ci = 100, dev = fewer); see tests/_hypothesis.py.
+@settings(max_examples=examples(), deadline=None)
 @given(
     text=st.text(min_size=1, max_size=8).filter(lambda s: len(s.encode("utf-8")) <= 16),
     key=st.text(min_size=8, max_size=32),

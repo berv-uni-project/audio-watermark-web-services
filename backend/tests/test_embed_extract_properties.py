@@ -8,6 +8,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from _hypothesis import examples
 from hypothesis import given, settings
 from hypothesis import strategies as st
 from watermark_core import (
@@ -49,7 +50,7 @@ def _images(draw: st.DrawFn) -> Image:
 
 
 _PAYLOADS = st.one_of(
-    st.text(min_size=1, max_size=12).filter(lambda s: len(s.encode("utf-8")) <= 24).map(Payload.text),
+    st.text(min_size=1, max_size=12).filter(lambda s: len(s.encode("utf-8")) <= 24).map(Payload.text),  # noqa: E501
     st.integers(0, 2**64 - 1).map(Payload.reference),
     _images().map(Payload.image),
 )
@@ -79,7 +80,8 @@ def _embed_with_enough_audio(
 
 
 # **Validates: Requirements 6.10, 6.11, 6.13, 6.16, 6.17, 6.19**
-@settings(max_examples=100, deadline=None)
+# Example count comes from the Hypothesis profile (ci = 100, dev = fewer); see tests/_hypothesis.py.
+@settings(max_examples=examples(), deadline=None)
 @given(
     algorithm=_ALGORITHMS,
     payload=_PAYLOADS,

@@ -136,39 +136,39 @@ Property-based tests use Hypothesis, with at least 100 examples each, and each c
     - Port existing `test_embedder.py` cases to pytest, import-lint test that fails on FastAPI/Pydantic/SQLAlchemy/Celery/boto3 imports in `watermark_core`, dummy-handler test proving Embedder and Extractor are unchanged
     - _Requirements: 9.7, 9.9, 17.2, 17.15_
 
-- [-] 5. Checkpoint - Ensure all tests pass
+- [x] 5. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 6. Backend shared modules
-  - [ ] 6.1 Implement the Settings_Loader
+- [x] 6. Backend shared modules
+  - [x] 6.1 Implement the Settings_Loader
     - Pydantic settings for every variable in the design (database, Redis, token settings, S3 internal/public endpoints, bucket, caps, profile table, rate limits, lifecycle), failing with the variable name, refusing the development secret when debug is false, validating HTTPS endpoints and `AWS_CA_BUNDLE`, refusing emulator hosts when debug is false
     - _Requirements: 1.1, 1.2, 1.5, 1.6, 1.8, 18.13_
 
-  - [ ] 6.2 Implement redacting JSON logging
+  - [x] 6.2 Implement redacting JSON logging
     - JSON-per-line logger with timestamp, level, service, request or Job id, and a filter that removes tokens, Watermark_Keys, and passwords
     - _Requirements: 2.4, 2.5_
 
-  - [ ] 6.3 Implement SQLAlchemy models and the initial Alembic migration
+  - [x] 6.3 Implement SQLAlchemy models and the initial Alembic migration
     - `jobs` (unique `(owner_id, idempotency_key)`, indexes) and `references` tables, fresh migration history
     - _Requirements: 5.1, 5.2, 13.8, 17.6_
 
-  - [ ] 6.4 Implement `storage.py`
+  - [x] 6.4 Implement `storage.py`
     - Only module importing boto3, internal client and public signing client, `presign_put`, `presign_get`, `head`, `delete`, path-style addressing locally
     - _Requirements: 4.1, 4.2, 4.6, 4.8, 18.13, 18.14_
 
-  - [ ] 6.5 Write property test for Settings_Loader
+  - [x] 6.5 Write property test for Settings_Loader
     - **Property 37: Startup fails on missing or malformed configuration, naming the variable**
     - **Validates: Requirements 1.2**
 
-  - [ ] 6.6 Write property test for pre-signed URL expiry
+  - [x] 6.6 Write property test for pre-signed URL expiry
     - **Property 25: Pre-signed URL expiry matches configuration**
     - **Validates: Requirements 4.2**
 
-  - [ ] 6.7 Write property test for endpoint separation
+  - [x] 6.7 Write property test for endpoint separation
     - **Property 39: Pre-signed URLs use the public endpoint and internal calls use the internal endpoint**
     - **Validates: Requirements 18.13, 18.14**
 
-- [ ] 7. API (FastAPI)
+- [~] 7. API (FastAPI)
   - [ ] 7.1 Implement the configuration-driven TokenVerifier
     - Signature, issuer, audience, expiry checks, JWKS cache with refetch on unknown `kid`, 401 with machine-readable codes, no provider constants
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.7, 3.8_

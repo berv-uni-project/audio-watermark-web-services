@@ -8,6 +8,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from _hypothesis import examples
 from hypothesis import given, settings
 from hypothesis import strategies as st
 from watermark_core import (
@@ -56,7 +57,8 @@ def _audio(seconds: float, seed: int) -> AudioBuffer:
 
 
 # **Validates: Requirements 7.4**
-@settings(max_examples=100, deadline=None)
+# Example count comes from the Hypothesis profile (ci = 100, dev = fewer); see tests/_hypothesis.py.
+@settings(max_examples=examples(), deadline=None)
 @given(text=_texts(), key=_KEYS, seed=st.integers(0, 2**16))
 def test_text_round_trip_preserves_non_ascii(text: str, key: str, seed: int) -> None:
     keys = derive(key)

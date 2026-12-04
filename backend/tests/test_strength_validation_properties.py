@@ -42,7 +42,7 @@ def _in_documented_range(strength: float) -> bool:
     return math.isfinite(strength) and MIN_STRENGTH <= strength <= MAX_STRENGTH
 
 
-# Feature: watermark-platform-modernisation, Property 7: Strength validation matches the documented range
+# Feature: watermark-platform-modernisation, Property 7: Strength validation matches the documented range  # noqa: E501
 # **Validates: Requirements 6.8**
 @settings(max_examples=200, deadline=None)
 @given(strength=_any_strength)
@@ -60,7 +60,7 @@ def test_strength_validation_matches_documented_range(strength: float) -> None:
             base.with_strength(strength)
 
 
-# Feature: watermark-platform-modernisation, Property 7: Strength validation matches the documented range
+# Feature: watermark-platform-modernisation, Property 7: Strength validation matches the documented range  # noqa: E501
 # **Validates: Requirements 6.8**
 @settings(max_examples=100, deadline=None)
 @given(strength=_any_strength)

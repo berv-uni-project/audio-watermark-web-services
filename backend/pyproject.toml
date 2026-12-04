@@ -8,6 +8,9 @@ select = ["E", "F", "W", "I", "B", "UP", "S"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]
+# Module docstring line carries the spec property title verbatim; noqa does not apply in docstrings.
+"tests/test_sync_search_properties.py" = ["E501"]
+"tests/test_verification_status_properties.py" = ["E501"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -8,6 +8,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from _hypothesis import examples
 from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 from watermark_core import (
@@ -18,11 +19,11 @@ from watermark_core import (
     Payload,
     RobustnessProfile,
     SourceParams,
+    codec,
     default_algorithm_registry,
     derive,
     encode,
 )
-from watermark_core import codec
 from watermark_core.codec import ALGORITHM_VERSION
 
 RATE = 8000
@@ -91,7 +92,8 @@ def _check_measures(result: ExtractResult) -> None:
 
 
 # **Validates: Requirements 8.1, 8.4**
-@settings(max_examples=100, deadline=None)
+# Example count comes from the Hypothesis profile (ci = 100, dev = fewer); see tests/_hypothesis.py.
+@settings(max_examples=examples(0.3), deadline=None)
 @given(payload=_PAYLOADS, key=_KEYS, seed=st.integers(0, 2**16))
 def test_correct_key_unmodified_audio_is_verified(payload: Payload, key: str, seed: int) -> None:
     keys = derive(key)
@@ -105,7 +107,8 @@ def test_correct_key_unmodified_audio_is_verified(payload: Payload, key: str, se
 
 
 # **Validates: Requirements 8.2, 8.4**
-@settings(max_examples=100, deadline=None)
+# Example count comes from the Hypothesis profile (ci = 100, dev = fewer); see tests/_hypothesis.py.
+@settings(max_examples=examples(0.3), deadline=None)
 @given(
     payload=_TAMPERABLE,
     key=_KEYS,
@@ -126,7 +129,8 @@ def test_altered_body_or_tag_is_unverified(
 
 
 # **Validates: Requirements 8.3, 8.4**
-@settings(max_examples=100, deadline=None)
+# Example count comes from the Hypothesis profile (ci = 100, dev = fewer); see tests/_hypothesis.py.
+@settings(max_examples=examples(0.3), deadline=None)
 @given(payload=_PAYLOADS, key=_KEYS, wrong_key=_KEYS, seed=st.integers(0, 2**16))
 def test_wrong_key_is_not_found(payload: Payload, key: str, wrong_key: str, seed: int) -> None:
     assume(key != wrong_key)

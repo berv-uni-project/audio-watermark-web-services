@@ -58,7 +58,7 @@ def _too_short_cases(draw):
     return payload, profile, rate, needed, frames
 
 
-# Feature: watermark-platform-modernisation, Property 8: Insufficient capacity is reported consistently
+# Feature: watermark-platform-modernisation, Property 8: Insufficient capacity is reported consistently  # noqa: E501
 # **Validates: Requirements 6.9**
 @settings(max_examples=100, deadline=None)
 @given(case=_too_short_cases())

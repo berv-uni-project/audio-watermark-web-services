@@ -6,7 +6,6 @@ import numpy as np
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
-
 from watermark_core.errors import UnsupportedFormat
 from watermark_core.formats import WavHandler, default_registry
 from watermark_core.types import AudioBuffer, SourceParams
@@ -48,7 +47,7 @@ def _is_wav_header(data: bytes) -> bool:
     return len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WAVE"
 
 
-# Feature: watermark-platform-modernisation, Property 17: Format detection relies on content, not extension
+# Feature: watermark-platform-modernisation, Property 17: Format detection relies on content, not extension  # noqa: E501
 # **Validates: Requirements 9.3**
 @settings(max_examples=100, deadline=None)
 @given(wav=_wav_files(), name=_file_names)
@@ -64,7 +63,7 @@ def test_wav_content_detected_regardless_of_file_name(wav: bytes, name: str) -> 
     assert buffer.samples.ndim == 2
 
 
-# Feature: watermark-platform-modernisation, Property 17: Format detection relies on content, not extension
+# Feature: watermark-platform-modernisation, Property 17: Format detection relies on content, not extension  # noqa: E501
 # **Validates: Requirements 9.3**
 @settings(max_examples=100, deadline=None)
 @given(data=st.binary(max_size=256), name=_file_names)

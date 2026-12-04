@@ -15,7 +15,7 @@ from .profiles import RobustnessProfile
 from .types import AudioBuffer, ExtractResult
 
 
-class Embedder(Protocol):
+class Embedder(Protocol):  # pylint: disable=too-few-public-methods  # one-method protocol
     """Writes an encoded bit sequence into audio."""
 
     algorithm_id: str
@@ -31,7 +31,7 @@ class Embedder(Protocol):
         ...
 
 
-class Extractor(Protocol):
+class Extractor(Protocol):  # pylint: disable=too-few-public-methods  # one-method protocol
     """Reads a Payload back from audio."""
 
     algorithm_id: str

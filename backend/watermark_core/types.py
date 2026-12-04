@@ -7,6 +7,8 @@ from enum import StrEnum
 
 import numpy as np
 
+from .errors import InvalidPayload
+
 _MAX_REFERENCE_ID = 2**64 - 1
 
 
@@ -113,3 +115,13 @@ class ExtractResult:
     payload: bytes | str | Image | ReferenceId | None
     ber_estimate: float | None
     corrected_symbols: int | None
+
+
+def validate_bits(bits: np.ndarray) -> np.ndarray:
+    """Return ``bits`` as a ``uint8`` array, or raise ``InvalidPayload`` if it is not 0/1 1-D."""
+    array = np.asarray(bits)
+    if array.ndim != 1 or array.size == 0:
+        raise InvalidPayload("The bit sequence must be a non-empty one-dimensional array.")
+    if array.min() < 0 or array.max() > 1:
+        raise InvalidPayload("The bit sequence must contain only 0 and 1.")
+    return array.astype(np.uint8)

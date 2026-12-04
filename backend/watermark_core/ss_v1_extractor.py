@@ -82,6 +82,17 @@ class _Sync:
 
 
 @dataclass(frozen=True)
+class _Search:
+    """Inputs shared by one search-and-recover pass over a mono signal."""
+
+    mono: np.ndarray
+    sample_rate: int
+    template: np.ndarray
+    keys: DerivedKeys
+    profile: RobustnessProfile
+
+
+@dataclass(frozen=True)
 class _Outcome:
     """Result of one decoding pass."""
 
@@ -121,7 +132,7 @@ def _threshold(trials: int) -> float:
     return max(_MIN_THRESHOLD, math.sqrt(2.0 * math.log(max(trials, 2))))
 
 
-class _Combiner:  # pylint: disable=too-few-public-methods
+class _Combiner:  # pylint: disable=too-few-public-methods  # internal helper: one query method (soft) plus a total_slots property
     """Soft-decision combination of whole copies on a slot grid."""
 
     def __init__(self, slots: np.ndarray, keys: DerivedKeys, spreading_factor: int) -> None:
@@ -162,7 +173,7 @@ def _hard(soft: np.ndarray) -> np.ndarray:
     return (soft > 0).astype(np.uint8)
 
 
-class SpreadSpectrumExtractor:  # pylint: disable=too-few-public-methods
+class SpreadSpectrumExtractor:  # pylint: disable=too-few-public-methods  # implements the one-method Extractor protocol (extract)
     """``ss-v1`` Extractor."""
 
     algorithm_id = ALGORITHM_ID
@@ -220,7 +231,7 @@ class SpreadSpectrumExtractor:  # pylint: disable=too-few-public-methods
         offset = (-shift) % layout.frame_len
         template = self._template(keys, profile)
         syncs = self._scan(residual, sample_rate, profile, template, [offset])
-        return self._recover_any(residual, sample_rate, syncs, template, keys, profile)
+        return self._recover_any(_Search(residual, sample_rate, template, keys, profile), syncs)
 
     def _blind(
         self, mono: np.ndarray, sample_rate: int, keys: DerivedKeys, profile: RobustnessProfile
@@ -232,21 +243,13 @@ class SpreadSpectrumExtractor:  # pylint: disable=too-few-public-methods
         head = mono[: max(span, minimum) + layout.frame_len]
         offsets = list(range(layout.frame_len))
         syncs = self._scan(head, sample_rate, profile, template, offsets)
-        return self._recover_any(mono, sample_rate, syncs, template, keys, profile)
+        return self._recover_any(_Search(mono, sample_rate, template, keys, profile), syncs)
 
-    def _recover_any(  # noqa: PLR0913
-        self,
-        mono: np.ndarray,
-        sample_rate: int,
-        syncs: list[_Sync],
-        template: np.ndarray,
-        keys: DerivedKeys,
-        profile: RobustnessProfile,
-    ) -> _Outcome:
+    def _recover_any(self, search: _Search, syncs: list[_Sync]) -> _Outcome:
         """Try the preamble hits in order of strength; the first that decodes wins."""
         best = _Outcome(_not_found(_NO_SIGNAL_BER), False)
         for sync in syncs:
-            outcome = self._recover(mono, sample_rate, sync, template, keys, profile)
+            outcome = self._recover(search, sync)
             if outcome.result.status is not ExtractStatus.NOT_FOUND:
                 return outcome
             if outcome.result.ber_estimate < best.result.ber_estimate or not best.found_sync:
@@ -299,16 +302,9 @@ class SpreadSpectrumExtractor:  # pylint: disable=too-few-public-methods
 
     # -- recovery -----------------------------------------------------------------------------
 
-    def _recover(  # noqa: PLR0913
-        self,
-        mono: np.ndarray,
-        sample_rate: int,
-        sync: _Sync,
-        template: np.ndarray,
-        keys: DerivedKeys,
-        profile: RobustnessProfile,
-    ) -> _Outcome:
-        grid = _slot_grid(mono, sample_rate, sync, template, keys, profile.spreading_factor)
+    def _recover(self, search: _Search, sync: _Sync) -> _Outcome:
+        keys, profile = search.keys, search.profile
+        grid = _slot_grid(search, sync)
         if grid is None:
             return _Outcome(_not_found(_NO_SIGNAL_BER), False)
 
@@ -380,23 +376,17 @@ class SpreadSpectrumExtractor:  # pylint: disable=too-few-public-methods
         )
 
 
-def _slot_grid(
-    mono: np.ndarray,
-    sample_rate: int,
-    sync: _Sync,
-    template: np.ndarray,
-    keys: DerivedKeys,
-    factor: int,
-) -> _SlotGrid | None:
+def _slot_grid(search: _Search, sync: _Sync) -> _SlotGrid | None:
     """Return the slot grid of the stream that starts at the preamble hit ``sync``."""
-    stream = _spectral_stream(mono, sync.offset, sample_rate, factor)
+    factor = search.profile.spreading_factor
+    stream = _spectral_stream(search.mono, sync.offset, search.sample_rate, factor)
     if stream is None:
         return None
     phase, first_slot = sync.position % factor, sync.position // factor
     total = (stream.values.size - phase) // factor
     slots = stream.values[phase : phase + total * factor].reshape(total, factor)
-    scores = _z_series(stream, template)[phase::factor]
-    return _SlotGrid(_Combiner(slots, keys, factor), scores, first_slot)
+    scores = _z_series(stream, search.template)[phase::factor]
+    return _SlotGrid(_Combiner(slots, search.keys, factor), scores, first_slot)
 
 
 def _preamble_ber(soft: np.ndarray, keys: DerivedKeys) -> float:

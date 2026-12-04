@@ -35,7 +35,7 @@ from .codec import DEFAULT_ECC_RATE, Payload, decode, encode, stream_length_bits
 from .errors import InsufficientCapacity, InvalidPayload, WatermarkError
 from .key_derivation import DerivedKeys
 from .profiles import RobustnessProfile
-from .types import AudioBuffer, ExtractResult, ExtractStatus
+from .types import AudioBuffer, ExtractResult, ExtractStatus, validate_bits
 
 ALGORITHM_ID = "dwt-legacy-v1"
 
@@ -109,16 +109,8 @@ def _two_level(channel: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]
     return detail1, approx2, detail2
 
 
-def _validate_bits(bits: np.ndarray) -> np.ndarray:
-    array = np.asarray(bits)
-    if array.ndim != 1 or array.size == 0:
-        raise InvalidPayload("The bit sequence must be a non-empty one-dimensional array.")
-    if array.min() < 0 or array.max() > 1:
-        raise InvalidPayload("The bit sequence must contain only 0 and 1.")
-    return array.astype(np.uint8)
+class LegacyDwtEmbedder:  # pylint: disable=too-few-public-methods  # Embedder interface
 
-
-class LegacyDwtEmbedder:
     """``dwt-legacy-v1`` Embedder. Only the first channel is changed, as in the legacy code."""
 
     algorithm_id = ALGORITHM_ID
@@ -128,14 +120,14 @@ class LegacyDwtEmbedder:
         audio: AudioBuffer,
         bits: np.ndarray,
         keys: DerivedKeys,
-        profile: RobustnessProfile,  # noqa: ARG002 - the legacy scheme has a fixed step
+        profile: RobustnessProfile,  # noqa: ARG002  # pylint: disable=unused-argument  # required by Embedder; fixed step
     ) -> AudioBuffer:
         """Return a watermarked copy of ``audio``.
 
         Raises ``InvalidPayload`` for a malformed bit sequence and ``InsufficientCapacity`` when
         the square picture has more pixels than the audio has ``cD2`` coefficients.
         """
-        payload_bits = _validate_bits(bits)
+        payload_bits = validate_bits(bits)
         side = legacy_image_size(payload_bits.size)
         capacity_side = math.isqrt(-(-audio.frames // _LEVEL_FACTOR))
         if side > capacity_side:
@@ -154,7 +146,7 @@ class LegacyDwtEmbedder:
         return AudioBuffer(samples, audio.sample_rate, audio.source)
 
 
-class LegacyDwtExtractor:
+class LegacyDwtExtractor:  # pylint: disable=too-few-public-methods  # Extractor interface
     """``dwt-legacy-v1`` Extractor. Non-blind: needs the original audio and the image size.
 
     ``image_size`` is the side of the square picture, ``legacy_image_size(len(bits))`` for the
@@ -188,17 +180,9 @@ class LegacyDwtExtractor:
         if original.channels != audio.channels or original.sample_rate != audio.sample_rate:
             raise InvalidPayload("The original audio must have the same channels and sample rate.")
 
-        size = self._image_size
-        detail_marked = _two_level(audio.samples[0])[2]
-        detail_original = _two_level(original.samples[0])[2]
-        count = min(detail_marked.size, detail_original.size)
-        if count < size * size:
+        bits = _recovered_bits(audio, original, self._image_size, keys)
+        if bits is None:
             return _not_found()
-        difference = (detail_marked[: size * size] - detail_original[: size * size]) / (
-            COEFFICIENT_STEP
-        )
-        picture = _anti_arnold(difference.reshape(size, size), _rounds(keys)).ravel()
-        bits = (picture > 0.5).astype(np.uint8)  # noqa: PLR2004
 
         ecc_rate = profile.ecc_rate if profile is not None else DEFAULT_ECC_RATE
         try:
@@ -214,6 +198,20 @@ class LegacyDwtExtractor:
             _ber(bits, payload, keys, ecc_rate),
             payload.corrected_symbols,
         )
+
+
+def _recovered_bits(
+    audio: AudioBuffer, original: AudioBuffer, size: int, keys: DerivedKeys
+) -> np.ndarray | None:
+    """Return the hard bits of the picture, or None when the audio has too few ``cD2`` values."""
+    detail_marked = _two_level(audio.samples[0])[2]
+    detail_original = _two_level(original.samples[0])[2]
+    pixels = size * size
+    if min(detail_marked.size, detail_original.size) < pixels:
+        return None
+    difference = (detail_marked[:pixels] - detail_original[:pixels]) / COEFFICIENT_STEP
+    picture = _anti_arnold(difference.reshape(size, size), _rounds(keys)).ravel()
+    return (picture > 0.5).astype(np.uint8)  # noqa: PLR2004
 
 
 def _ber(bits: np.ndarray, payload: Payload, keys: DerivedKeys, ecc_rate: float) -> float | None:

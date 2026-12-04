@@ -28,11 +28,11 @@ import math
 import numpy as np
 
 from .capacity import capacity_bits, min_duration_for_bits
-from .errors import InsufficientCapacity, InvalidPayload
+from .errors import InsufficientCapacity
 from .key_derivation import DerivedKeys, hkdf_expand
 from .profiles import DEFAULT_PROFILE_NAME, RobustnessProfile, validate_strength
 from .ss_v1_layout import PREAMBLE_BITS, Layout, make_layout
-from .types import AudioBuffer
+from .types import AudioBuffer, validate_bits
 
 ALGORITHM_ID = "ss-v1"
 
@@ -66,16 +66,7 @@ def chip_matrix(keys: DerivedKeys, positions: int, spreading_factor: int) -> np.
     return np.asarray(rows, dtype=np.float64) * 2.0 - 1.0
 
 
-def _validate_bits(bits: np.ndarray) -> np.ndarray:
-    array = np.asarray(bits)
-    if array.ndim != 1 or array.size == 0:
-        raise InvalidPayload("The bit sequence must be a non-empty one-dimensional array.")
-    if array.min() < 0 or array.max() > 1:
-        raise InvalidPayload("The bit sequence must contain only 0 and 1.")
-    return array.astype(np.uint8)
-
-
-class SpreadSpectrumEmbedder:  # pylint: disable=too-few-public-methods
+class SpreadSpectrumEmbedder:  # pylint: disable=too-few-public-methods  # implements the one-method Embedder protocol (embed)
     """``ss-v1`` Embedder."""
 
     algorithm_id = ALGORITHM_ID
@@ -93,7 +84,7 @@ class SpreadSpectrumEmbedder:  # pylint: disable=too-few-public-methods
         for a malformed bit sequence, and ``InsufficientCapacity`` when the bits do not fit.
         """
         validate_strength(profile.strength)
-        payload_bits = _validate_bits(bits)
+        payload_bits = validate_bits(bits)
         layout = make_layout(audio.sample_rate, audio.frames, profile.spreading_factor)
         self._check_capacity(audio, payload_bits.size, profile)
 
