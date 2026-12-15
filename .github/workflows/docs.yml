@@ -1,0 +1,70 @@
+# Documentation link check. Requirement 12.8. The legacy workflows are not touched.
+#
+# Runs when docs, the README, the contribution files or the API package change. Checks Markdown
+# files only. Links are checked offline for repository-relative paths and online for http(s).
+#
+# PENDING DOCS (tasks 14.1, 14.2): docs/ currently holds no Markdown. The `Detect Markdown`
+# step skips the check when there is nothing to check. This is the only tolerance. Once the
+# docs exist the link check must pass.
+# Actions are pinned to full commit SHAs. The tag is in the trailing comment.
+name: Docs
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - "docs/**"
+      - "README.md"
+      - "CONTRIBUTING.md"
+      - "backend/api/**"
+      - ".github/workflows/docs.yml"
+  pull_request:
+    paths:
+      - "docs/**"
+      - "README.md"
+      - "CONTRIBUTING.md"
+      - "backend/api/**"
+      - ".github/workflows/docs.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  links:
+    name: Link check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Detect Markdown
+        id: detect
+        shell: bash
+        run: |
+          git ls-files 'docs/**/*.md' 'README.md' 'CONTRIBUTING.md' > "$RUNNER_TEMP/md-files.txt"
+          if [ -s "$RUNNER_TEMP/md-files.txt" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No Markdown files yet (tasks 14.1 and 14.2 are pending). Link check skipped."
+          fi
+      - name: Check links
+        if: steps.detect.outputs.present == 'true'
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: >-
+            --no-progress
+            --max-retries 3
+            --retry-wait-time 5
+            --timeout 20
+            --accept 200,206,429
+            --exclude '^https?://(localhost|127\.0\.0\.1|0\.0\.0\.0)'
+            --exclude '^https?://[^/]*\.example(\.[a-z]+)?(/|$)'
+            --files-from "${{ runner.temp }}/md-files.txt"
+          fail: true
+          jobSummary: true

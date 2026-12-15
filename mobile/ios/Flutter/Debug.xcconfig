@@ -1,0 +1,5 @@
+#include "Generated.xcconfig"
+
+// Defaults for the unflavoured configurations. Flavour configurations override these.
+APP_DISPLAY_NAME = Audio Watermark
+AUTH_REDIRECT_SCHEME = com.audiowatermark.audiowatermark

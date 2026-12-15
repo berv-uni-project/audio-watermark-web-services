@@ -1,0 +1,16 @@
+# Generator settings for the committed API client (Requirement 11.2). Run tool/generate_client.sh
+# (or `make schema` from the repository root) instead of calling swagger_parser directly.
+swagger_parser:
+  schema_path: ../docs/openapi.yaml
+  output_directory: lib/api/generated
+  generation:
+    root_api_class_name: AudioWatermarkApi
+    # package:http and hand-free JSON codecs: no build_runner step, so the output is final.
+    http_client: http
+    serializer: plain
+    # One result variant per declared status. POST /jobs answers 201 for a new Job and 200 for a
+    # repeated Idempotency-Key, and the error bodies (401, 413, 415, 422, ...) are typed, which
+    # the repository layer maps to app errors.
+    response_mode: all_statuses
+    generate_docs: true
+    page_width: 80

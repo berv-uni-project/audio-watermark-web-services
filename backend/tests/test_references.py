@@ -1,4 +1,5 @@
 """Reference_Mode service and ``DELETE /references/{id}`` (Req 16.13 to 16.18)."""
+
 import io
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -94,7 +95,12 @@ def test_download_url_only_when_verified_and_owner_and_live(env, factory) -> Non
 
         def url(status: ExtractStatus, owner: str = "me", at: datetime = now) -> str | None:
             return reference_download_url(
-                session, storage, owner, status, row.reference_id, now=at  # type: ignore[arg-type]
+                session,
+                storage,
+                owner,
+                status,
+                row.reference_id,
+                now=at,  # type: ignore[arg-type]
             )
 
         assert url(ExtractStatus.VERIFIED) == f"https://store.invalid/{key}?exp=None"
@@ -122,7 +128,12 @@ def test_purge_expired_deletes_only_expired(env, factory) -> None:  # noqa: ANN0
     now = datetime.now(UTC)
     with factory() as session:
         old = create_reference(
-            session, storage, settings, "me", _stored(storage, "me"), now=now - timedelta(days=400)  # type: ignore[arg-type]
+            session,
+            storage,
+            settings,
+            "me",
+            _stored(storage, "me"),
+            now=now - timedelta(days=400),  # type: ignore[arg-type]
         )
         fresh = create_reference(session, storage, settings, "me", _stored(storage, "me"))  # type: ignore[arg-type]
         assert purge_expired(session, storage, now=now) == 1  # type: ignore[arg-type]
@@ -134,7 +145,11 @@ def test_delete_endpoint(env, factory) -> None:  # noqa: ANN001
     settings, storage = load_settings(), FakeStorage()
     with factory() as session:
         row = create_reference(
-            session, storage, settings, "user-user-1", _stored(storage, "user-user-1")  # type: ignore[arg-type]
+            session,
+            storage,
+            settings,
+            "user-user-1",
+            _stored(storage, "user-user-1"),  # type: ignore[arg-type]
         )
         ref_uuid = row.id
     app = create_app(

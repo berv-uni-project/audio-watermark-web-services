@@ -1,18 +1,194 @@
-name: Security Check
+# Security checks (Requirements 14.6, 14.10, 14.12): dependency scan, secret scan, container
+# image scan and CodeQL. Replaces the legacy Safety-only workflow and codeql-analysis.yml.
+#
+# Failure threshold (documented in docs/security-scanning.md):
+#   dependency scan   pip-audit: any known vulnerability in a pinned requirement fails the job
+#                     (the OSV/PyPI advisory data carries no severity, so there is no lower bar).
+#   secret scan       TruffleHog: any verified or unverified secret fails the job.
+#   container scan    Trivy: HIGH and CRITICAL findings with an available fix fail the job.
+#   CodeQL            alerts with security-severity >= 7.0 (high, critical) fail the job. Lower
+#                     severities are uploaded to code scanning and do not block the merge.
+# Actions are pinned to full commit SHAs. The tag is in the trailing comment.
+name: Security
+
 on:
   push:
-    branches: [ main ]
+    branches: [main, master]
+  # Path filter (Requirement 14.2): pull requests that touch only infra/, mobile/ or docs do not
+  # run the scans. Keep in sync with the `security` rule in summary.yml. The weekly schedule and
+  # pushes to main still scan the whole repository.
   pull_request:
-    branches: [ main ]
+    paths:
+      - "backend/**"
+      - "requirements*.txt"
+      - ".github/workflows/security.yml"
+  schedule:
+    - cron: "30 2 * * 6"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.15"
+  # Minimum CodeQL security-severity score that fails the job (7.0 = high).
+  CODEQL_FAIL_SCORE: "7.0"
+
+defaults:
+  run:
+    shell: bash
+
 jobs:
-  build:
+  dependency-scan:
+    name: Dependency scan (pip-audit)
     runs-on: ubuntu-24.04
-    env:
-      CI_BUILD: 1
-      DJANGO_SETTINGS_MODULE: audio_watermark_web_services.settings
+    timeout-minutes: 15
     steps:
-    - uses: actions/checkout@v7
-    - name: Run Safety CLI to check for vulnerabilities
-      uses: pyupio/safety-action@v1
-      with:
-        api-key: ${{ secrets.SAFETY_API_KEY }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            requirements*.txt
+            backend/requirements-*.txt
+      - name: Install pip-audit
+        run: |
+          python -m pip install --upgrade pip
+          pip install pip-audit
+      # Requirements are pinned to exact versions, so nothing needs to be installed or resolved.
+      - name: Audit backend requirements
+        run: |
+          for f in backend/requirements-core.txt backend/requirements-api.txt \
+                   backend/requirements-worker.txt backend/requirements-lint.txt; do
+            echo "::group::$f"
+            pip-audit --disable-pip --no-deps --requirement "$f"
+            echo "::endgroup::"
+          done
+      - name: Audit legacy requirements
+        run: |
+          for f in requirements.txt requirements-web.txt requirements-celery.txt \
+                   requirements-lint.txt; do
+            echo "::group::$f"
+            pip-audit --disable-pip --no-deps --requirement "$f"
+            echo "::endgroup::"
+          done
+
+  secret-scan:
+    name: Secret scan (TruffleHog)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan the commits of the pull request
+        if: github.event_name == 'pull_request'
+        uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71 # v3.100.1
+        with:
+          path: ./
+          base: ${{ github.event.pull_request.base.sha }}
+          head: ${{ github.event.pull_request.head.sha }}
+          extra_args: --results=verified,unknown --fail
+      - name: Scan the full history
+        if: github.event_name != 'pull_request'
+        uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71 # v3.100.1
+        with:
+          path: ./
+          extra_args: --results=verified,unknown --fail
+
+  image-scan:
+    name: Image scan (Trivy, ${{ matrix.image }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: api
+            dockerfile: Dockerfile.api
+          - image: worker
+            dockerfile: Dockerfile.worker
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the ${{ matrix.image }} image
+        run: >-
+          docker build --file backend/${{ matrix.dockerfile }}
+          --tag watermark-${{ matrix.image }}:scan backend
+      - name: Scan the image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: watermark-${{ matrix.image }}:scan
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+
+  codeql:
+    name: CodeQL (${{ matrix.language }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [python, actions]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+      - name: Analyze
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:${{ matrix.language }}
+          output: sarif-results
+      # The analyze step uploads every alert. This step applies the blocking threshold.
+      - name: Fail on alerts at or above the severity threshold
+        run: |
+          python3 - <<'PY'
+          import glob, json, os, sys
+
+          threshold = float(os.environ["CODEQL_FAIL_SCORE"])
+          blocking = []
+          for path in glob.glob("sarif-results/**/*.sarif", recursive=True):
+              with open(path, encoding="utf-8") as handle:
+                  sarif = json.load(handle)
+              for run in sarif.get("runs", []):
+                  rules = {}
+                  driver = run.get("tool", {}).get("driver", {})
+                  for rule in driver.get("rules", []):
+                      rules[rule["id"]] = rule
+                  for result in run.get("results", []):
+                      rule = rules.get(result.get("ruleId"), {})
+                      score = rule.get("properties", {}).get("security-severity")
+                      if score is not None and float(score) >= threshold:
+                          loc = result["locations"][0]["physicalLocation"]
+                          blocking.append(
+                              f"{score} {result['ruleId']} "
+                              f"{loc['artifactLocation']['uri']}:"
+                              f"{loc.get('region', {}).get('startLine', '?')}"
+                          )
+          for line in sorted(blocking, reverse=True):
+              print(f"::error::CodeQL {line}")
+          print(f"{len(blocking)} alert(s) with security-severity >= {threshold}")
+          sys.exit(1 if blocking else 0)
+          PY

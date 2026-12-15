@@ -1,5 +1,6 @@
 """``/uploads``, ``/capacity`` and request validation (Req 4.1, 4.5, 7.2, 7.5, 7.7, 8.13, 9.5,
 16.5, 16.11, 16.12)."""
+
 import io
 from urllib.parse import parse_qs, urlsplit
 
@@ -16,8 +17,12 @@ from watermark_core.profiles import get_profile
 from watermark_core.types import AudioBuffer, SourceParams
 
 CREDS = {"access_key_id": "AKIATESTKEY", "secret_access_key": "secret"}  # noqa: S106
-SMALL_CAPS = {"MAX_AUDIO_BYTES": "1000", "MAX_IMAGE_BYTES": "200", "MAX_IMAGE_DIM": "64",
-              "MAX_REFERENCE_IMAGE_BYTES": "2000"}
+SMALL_CAPS = {
+    "MAX_AUDIO_BYTES": "1000",
+    "MAX_IMAGE_BYTES": "200",
+    "MAX_IMAGE_DIM": "64",
+    "MAX_REFERENCE_IMAGE_BYTES": "2000",
+}
 
 
 class FakeStorage:
@@ -41,12 +46,14 @@ def client_factory(monkeypatch: pytest.MonkeyPatch):
     def make(storage=None, **env: str) -> TestClient:  # noqa: ANN001
         from api.settings import load_settings  # noqa: PLC0415
 
-        for name, value in {**ENV, "RATE_LIMIT_ANON_PER_MIN": "1000",
-                            "RATE_LIMIT_USER_PER_MIN": "1000", **env}.items():
+        for name, value in {
+            **ENV,
+            "RATE_LIMIT_ANON_PER_MIN": "1000",
+            "RATE_LIMIT_USER_PER_MIN": "1000",
+            **env,
+        }.items():
             monkeypatch.setenv(name, value)
-        storage = storage or Storage(
-            "bucket", public_endpoint="https://pub.invalid:4566", **CREDS
-        )
+        storage = storage or Storage("bucket", public_endpoint="https://pub.invalid:4566", **CREDS)
         app = create_app(
             load_settings(),
             verifier=FakeVerifier(),  # type: ignore[arg-type]
@@ -71,7 +78,8 @@ def _wav(seconds: float, rate: int = 8000) -> bytes:
 def test_upload_returns_presigned_put_under_user_prefix_with_ttl(client_factory) -> None:  # noqa: ANN001
     client = client_factory(PRESIGN_TTL_SECONDS="900")
     response = client.post(
-        "/uploads", json={"kind": "audio", "size": 500, "content_type": "audio/wav"},
+        "/uploads",
+        json={"kind": "audio", "size": 500, "content_type": "audio/wav"},
         headers=_auth("a|b/c"),
     )
     assert response.status_code == 200
@@ -85,9 +93,7 @@ def test_upload_returns_presigned_put_under_user_prefix_with_ttl(client_factory)
 
 def test_upload_ttl_comes_from_settings(client_factory) -> None:  # noqa: ANN001
     client = client_factory(PRESIGN_TTL_SECONDS="120")
-    body = client.post(
-        "/uploads", json={"kind": "image", "size": 10}, headers=_auth()
-    ).json()
+    body = client.post("/uploads", json={"kind": "image", "size": 10}, headers=_auth()).json()
     assert body["expires_in"] == 120
     assert parse_qs(urlsplit(body["upload_url"]).query)["X-Amz-Expires"] == ["120"]
 
@@ -99,28 +105,42 @@ def test_upload_requires_token(client_factory) -> None:  # noqa: ANN001
 
 def test_upload_audio_size_cap_is_413(client_factory) -> None:  # noqa: ANN001
     client = client_factory(**SMALL_CAPS)
-    ok = client.post("/uploads", json={"kind": "audio", "size": 1000, "content_type": "audio/wav"},
-                     headers=_auth())
-    too_big = client.post("/uploads", json={"kind": "audio", "size": 1001,
-                                            "content_type": "audio/wav"}, headers=_auth())
+    ok = client.post(
+        "/uploads",
+        json={"kind": "audio", "size": 1000, "content_type": "audio/wav"},
+        headers=_auth(),
+    )
+    too_big = client.post(
+        "/uploads",
+        json={"kind": "audio", "size": 1001, "content_type": "audio/wav"},
+        headers=_auth(),
+    )
     assert ok.status_code == 200
     assert too_big.status_code == 413 and too_big.json()["code"] == "audio_too_large"
 
 
 def test_upload_image_caps_are_413_and_reference_has_its_own_cap(client_factory) -> None:  # noqa: ANN001
     client = client_factory(**SMALL_CAPS)
-    assert client.post("/uploads", json={"kind": "image", "size": 201},
-                       headers=_auth()).status_code == 413
-    reference = client.post("/uploads", json={"kind": "reference_image", "size": 2000},
-                            headers=_auth())
+    assert (
+        client.post("/uploads", json={"kind": "image", "size": 201}, headers=_auth()).status_code
+        == 413
+    )
+    reference = client.post(
+        "/uploads", json={"kind": "reference_image", "size": 2000}, headers=_auth()
+    )
     assert reference.status_code == 200
     assert reference.json()["key"].startswith("references/")
-    assert client.post("/uploads", json={"kind": "reference_image", "size": 2001},
-                       headers=_auth()).status_code == 413
+    assert (
+        client.post(
+            "/uploads", json={"kind": "reference_image", "size": 2001}, headers=_auth()
+        ).status_code
+        == 413
+    )
 
 
 @pytest.mark.parametrize(
-    "extra", [{"content_type": "audio/mpeg"}, {"filename": "a.mp3"}, {}],
+    "extra",
+    [{"content_type": "audio/mpeg"}, {"filename": "a.mp3"}, {}],
 )
 def test_upload_unsupported_audio_format_is_415_with_list(client_factory, extra) -> None:  # noqa: ANN001
     response = client_factory().post(
@@ -140,10 +160,14 @@ def test_upload_audio_format_can_be_named_by_extension(client_factory) -> None: 
     assert response.json()["headers"]["Content-Type"] == "audio/wav"
 
 
-@pytest.mark.parametrize("body", [
-    {"kind": "video", "size": 1}, {"kind": "audio", "size": 0},
-    {"kind": "image", "size": 1, "content_type": "bad\r\nx"},
-])
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"kind": "video", "size": 1},
+        {"kind": "audio", "size": 0},
+        {"kind": "image", "size": 1, "content_type": "bad\r\nx"},
+    ],
+)
 def test_upload_invalid_body_is_422(client_factory, body) -> None:  # noqa: ANN001
     response = client_factory().post("/uploads", json=body, headers=_auth())
     assert response.status_code == 422 and response.json()["code"] == "validation_error"
@@ -170,36 +194,57 @@ def test_capacity_for_duration_matches_core_estimator(client_factory) -> None:  
 def test_capacity_image_and_reference_payloads(client_factory) -> None:  # noqa: ANN001
     client = client_factory()
     image = {"payload_type": "image", "width": 64, "height": 64, "image_mode": "1bit"}
-    assert client.post("/capacity", json={"audio_duration_s": 100, "payload": image},
-                       headers=_auth()).json()["required_bits"] > 4096
-    reference = client.post("/capacity", json={"audio_duration_s": 100, "profile": "robust",
-                                               "payload": {"payload_type": "reference"}},
-                            headers=_auth())
+    assert (
+        client.post(
+            "/capacity", json={"audio_duration_s": 100, "payload": image}, headers=_auth()
+        ).json()["required_bits"]
+        > 4096
+    )
+    reference = client.post(
+        "/capacity",
+        json={
+            "audio_duration_s": 100,
+            "profile": "robust",
+            "payload": {"payload_type": "reference"},
+        },
+        headers=_auth(),
+    )
     assert reference.status_code == 200 and reference.json()["profile"] == "robust"
 
 
 def test_capacity_image_dimension_cap_is_422(client_factory) -> None:  # noqa: ANN001
     client = client_factory(**SMALL_CAPS)
     image = {"payload_type": "image", "width": 65, "height": 10, "image_mode": "gray8"}
-    response = client.post("/capacity", json={"audio_duration_s": 10, "payload": image},
-                           headers=_auth())
+    response = client.post(
+        "/capacity", json={"audio_duration_s": 10, "payload": image}, headers=_auth()
+    )
     assert response.status_code == 422
     assert response.json()["code"] == "image_dimensions_exceeded"
     image["width"] = 64
-    assert client.post("/capacity", json={"audio_duration_s": 10, "payload": image},
-                       headers=_auth()).status_code == 200
+    assert (
+        client.post(
+            "/capacity", json={"audio_duration_s": 10, "payload": image}, headers=_auth()
+        ).status_code
+        == 200
+    )
 
 
-@pytest.mark.parametrize("body", [
-    {"payload": {"payload_type": "text", "byte_length": 0}, "audio_duration_s": 1},
-    {"payload": {"payload_type": "text", "byte_length": 257}, "audio_duration_s": 1},
-    {"payload": {"payload_type": "text", "byte_length": 5}},
-    {"payload": {"payload_type": "text", "byte_length": 5}, "audio_duration_s": 1,
-     "audio_key": "k"},
-    {"payload": {"payload_type": "image", "width": 5}, "audio_duration_s": 1},
-    {"payload": {"payload_type": "audio"}, "audio_duration_s": 1},
-    {"payload": {"payload_type": "reference"}, "audio_duration_s": 1, "profile": "nope"},
-])
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"payload": {"payload_type": "text", "byte_length": 0}, "audio_duration_s": 1},
+        {"payload": {"payload_type": "text", "byte_length": 257}, "audio_duration_s": 1},
+        {"payload": {"payload_type": "text", "byte_length": 5}},
+        {
+            "payload": {"payload_type": "text", "byte_length": 5},
+            "audio_duration_s": 1,
+            "audio_key": "k",
+        },
+        {"payload": {"payload_type": "image", "width": 5}, "audio_duration_s": 1},
+        {"payload": {"payload_type": "audio"}, "audio_duration_s": 1},
+        {"payload": {"payload_type": "reference"}, "audio_duration_s": 1, "profile": "nope"},
+    ],
+)
 def test_capacity_invalid_requests_are_422(client_factory, body) -> None:  # noqa: ANN001
     response = client_factory().post("/capacity", json=body, headers=_auth())
     assert response.status_code == 422
@@ -215,8 +260,11 @@ def test_capacity_from_stored_audio_key(client_factory) -> None:  # noqa: ANN001
     ok = client.post("/capacity", json={"audio_key": key, "payload": payload}, headers=_auth("a"))
     assert ok.status_code == 200 and ok.json()["duration_s"] == pytest.approx(30)
     assert ok.json()["fits"] is True
-    other = client.post("/capacity", json={"audio_key": "uploads/user-b/x.wav", "payload": payload},
-                        headers=_auth("a"))
+    other = client.post(
+        "/capacity",
+        json={"audio_key": "uploads/user-b/x.wav", "payload": payload},
+        headers=_auth("a"),
+    )
     assert other.status_code == 403
     missing = client.post(
         "/capacity",
@@ -224,8 +272,11 @@ def test_capacity_from_stored_audio_key(client_factory) -> None:  # noqa: ANN001
         headers=_auth("a"),
     )
     assert missing.status_code == 404
-    bad = client.post("/capacity", json={"audio_key": "uploads/user-a/bad", "payload": payload},
-                      headers=_auth("a"))
+    bad = client.post(
+        "/capacity",
+        json={"audio_key": "uploads/user-a/bad", "payload": payload},
+        headers=_auth("a"),
+    )
     assert bad.status_code == 415 and bad.json()["supported_formats"]
 
 
@@ -244,8 +295,13 @@ def test_capacity_stored_audio_over_cap_is_413(client_factory) -> None:  # noqa:
 
 
 def _embed(**overrides: object) -> dict:
-    return {"payload_type": "text", "audio_key": "uploads/u/a.wav",
-            "watermark_key": "12345678", "text": "hello", **overrides}
+    return {
+        "payload_type": "text",
+        "audio_key": "uploads/u/a.wav",
+        "watermark_key": "12345678",
+        "text": "hello",
+        **overrides,
+    }
 
 
 def test_embed_request_defaults_and_secret_key() -> None:
@@ -270,10 +326,18 @@ def test_embed_short_watermark_key_is_rejected() -> None:
         EmbedRequest.model_validate(_embed(watermark_key="1234567"))
 
 
-@pytest.mark.parametrize("overrides", [
-    {"payload_type": "audio"}, {"strength": 0.9}, {"strength": 0.0}, {"mode": "other"},
-    {"text": None}, {"payload_type": "image", "text": None}, {"image_mode": "rgb"},
-])
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"payload_type": "audio"},
+        {"strength": 0.9},
+        {"strength": 0.0},
+        {"mode": "other"},
+        {"text": None},
+        {"payload_type": "image", "text": None},
+        {"image_mode": "rgb"},
+    ],
+)
 def test_embed_other_invalid_fields_are_rejected(overrides: dict) -> None:
     with pytest.raises(ValidationError):
         EmbedRequest.model_validate(_embed(**overrides))

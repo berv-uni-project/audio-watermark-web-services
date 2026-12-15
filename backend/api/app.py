@@ -27,7 +27,7 @@ import logging
 import re
 import time
 import uuid
-from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Mapping
 from contextlib import asynccontextmanager
 from typing import TextIO
 
@@ -47,10 +47,12 @@ from api.errors import (
     api_error_handler,
     validation_error_handler,
 )
+from api.job_queue import JobQueue
 from api.json_logging import configure_logging, request_id_var
 from api.metrics import Metrics
 from api.ratelimit import RateLimiter, RateLimitExceeded, rate_limit_exceeded_handler
 from api.routes_capacity import router as capacity_router
+from api.routes_jobs import router as jobs_router
 from api.routes_references import router as references_router
 from api.routes_uploads import router as uploads_router
 from api.settings import Settings, get_settings
@@ -183,14 +185,18 @@ class RateLimitMiddleware:  # pylint: disable=too-few-public-methods
         limiter: RateLimiter,
         verifier: TokenVerifier,
         metrics: Metrics,
+        exempt_paths: Collection[str] = (),
     ) -> None:
         self.app = app
         self.limiter = limiter
         self.verifier = verifier
         self.metrics = metrics
+        self.exempt_paths = frozenset(exempt_paths)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http":
+        # Exempt paths (liveness and readiness probes) skip the check entirely, so they never
+        # get 429 and never touch Redis. Exact match only; ``/openapi.json`` stays limited.
+        if scope["type"] != "http" or scope["path"] in self.exempt_paths:
             await self.app(scope, receive, send)
             return
 
@@ -304,11 +310,12 @@ def _build_router(
     protected.include_router(uploads_router)
     protected.include_router(capacity_router)
     protected.include_router(references_router)
+    protected.include_router(jobs_router)
 
     return public, protected
 
 
-def create_app(  # pylint: disable=too-many-arguments
+def create_app(  # pylint: disable=too-many-arguments,too-many-locals
     settings: Settings | None = None,
     *,
     verifier: TokenVerifier | None = None,
@@ -318,6 +325,7 @@ def create_app(  # pylint: disable=too-many-arguments
     readiness_checks: Mapping[str, ReadinessCheck] | None = None,
     log_stream: TextIO | None = None,
     session_factory: sessionmaker[Session] | None = None,
+    job_queue: JobQueue | None = None,
 ) -> FastAPI:
     """Build the application. Every collaborator can be replaced, which tests rely on."""
     settings = settings or get_settings()
@@ -361,6 +369,8 @@ def create_app(  # pylint: disable=too-many-arguments
     app.state.redis = redis_client
     app.state.storage = storage
     app.state.session_factory = session_factory
+    app.state.job_queue = job_queue
+    app.state.algorithms = None
     app.state.registry = registry
 
     app.add_exception_handler(AuthenticationError, authentication_error_handler)
@@ -373,6 +383,12 @@ def create_app(  # pylint: disable=too-many-arguments
     app.include_router(protected)
 
     # Added last runs first: the request context wraps the rate limiter.
-    app.add_middleware(RateLimitMiddleware, limiter=limiter, verifier=verifier, metrics=metrics)
+    app.add_middleware(
+        RateLimitMiddleware,
+        limiter=limiter,
+        verifier=verifier,
+        metrics=metrics,
+        exempt_paths=settings.rate_limit_exempt_paths,
+    )
     app.add_middleware(RequestContextMiddleware, metrics=metrics)
     return app

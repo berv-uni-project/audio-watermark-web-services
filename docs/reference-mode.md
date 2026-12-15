@@ -14,5 +14,7 @@ is stored in the Object_Store under the owner's prefix (`references/<owner>/`), 
 - **Retention.** A stored image is kept for `REFERENCE_RETENTION_DAYS` (default 365). The owner
   can delete it earlier with `DELETE /references/{id}`. After deletion or expiry the Reference_ID
   in existing audio no longer resolves to an image.
-- **Trade-off.** The payload is tiny, so it fits short audio and survives attacks well. The cost
-  is dependence on the Platform's storage and on retention.
+- **Trade-off.** The payload is tiny, so it fits short audio and leaves room for repeated copies
+  and a more robust profile ([measured robustness](robustness.md)). The cost
+  is dependence on the Platform's storage and on retention. The full comparison with embedded mode
+  and the capacity table are in [capacity](capacity.md#reference_mode-trade-offs).

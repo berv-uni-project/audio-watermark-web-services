@@ -7,10 +7,23 @@ echoing any submitted value.
 
 from __future__ import annotations
 
+# ruff sorts `api` with the third-party imports, which pylint reports. Ruff is authoritative.
+# pylint: disable=wrong-import-order
+import uuid
+from datetime import datetime
 from enum import StrEnum
-from typing import Literal, Self
+from typing import Annotated, Any, Literal, Self
 
-from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
+from api.models import JobMode, JobStatus, JobType, PayloadKind
+from pydantic import (
+    BaseModel,
+    Discriminator,
+    Field,
+    SecretStr,
+    Tag,
+    field_validator,
+    model_validator,
+)
 from watermark_core.profiles import DEFAULT_PROFILE_NAME, MAX_STRENGTH, MIN_STRENGTH
 from watermark_core.types import ImageMode, PayloadType
 
@@ -44,8 +57,8 @@ def validate_text_bytes(value: str) -> str:
 class EmbedRequest(BaseModel):
     """Body of an embed Job request."""
 
-    # An unknown value is rejected by the enum with HTTP 422. This behaviour is provisional until
-    # the user confirms the new acceptance criterion (task 15.1).
+    # An unknown payload_type is rejected by the PayloadType enum with HTTP 422 (Requirement 7.8).
+    job_type: Literal["embed"] = "embed"
     payload_type: PayloadType
     audio_key: str = Field(min_length=1, max_length=MAX_KEY_LENGTH)
     watermark_key: SecretStr = Field(min_length=MIN_KEY_LENGTH)
@@ -71,7 +84,79 @@ class EmbedRequest(BaseModel):
                 raise ValueError("text is required when payload_type is text")
         elif self.image_key is None:
             raise ValueError("image_key is required when payload_type is image or reference")
+        if (
+            self.payload_type is PayloadType.IMAGE
+            and self.mode == "embedded"
+            and self.image_mode is None
+        ):
+            raise ValueError("image_mode is required when payload_type is image")
         return self
+
+
+class ExtractRequest(BaseModel):
+    """Body of an extract Job request.
+
+    ``payload_type`` is the type the caller expects. The Worker records the type it finds.
+    ``image_size`` is the side of the image, which only ``dwt-legacy-v1`` needs.
+    """
+
+    job_type: Literal["extract"]
+    payload_type: PayloadType
+    audio_key: str = Field(min_length=1, max_length=MAX_KEY_LENGTH)
+    watermark_key: SecretStr = Field(min_length=MIN_KEY_LENGTH)
+    profile: str = Field(default=DEFAULT_PROFILE_NAME, min_length=1, max_length=64)
+    algorithm: str | None = Field(default=None, max_length=64)
+    image_size: int | None = Field(default=None, gt=0, le=4095)
+
+
+def _job_type_tag(value: Any) -> str:
+    """Pick the request model. A body without ``job_type`` is an embed request."""
+    if isinstance(value, dict):
+        return str(value.get("job_type", "embed"))
+    return str(getattr(value, "job_type", "embed"))
+
+
+CreateJobRequest = Annotated[
+    Annotated[EmbedRequest, Tag("embed")] | Annotated[ExtractRequest, Tag("extract")],
+    Discriminator(_job_type_tag),
+]
+
+
+class JobResponse(BaseModel):
+    """A Job. The Watermark_Key and the storage keys are never part of it (Req 8.12)."""
+
+    id: uuid.UUID
+    job_type: JobType
+    status: JobStatus
+    status_url: str
+    payload_type: PayloadKind
+    mode: JobMode
+    profile: str
+    algorithm_id: str
+    algorithm_version: int
+    audio_format: str | None = None
+    error_code: str | None = None
+    error_message: str | None = None
+    required_bits: int | None = None
+    capacity_bits: int | None = None
+    fits: bool | None = None
+    input_sha256: str | None = None
+    output_sha256: str | None = None
+    result: dict[str, Any] | None = None
+    download_url: str | None = Field(
+        default=None, description="Time-limited URL of the result file. Set when finished."
+    )
+    created_at: datetime
+    started_at: datetime | None = None
+    completed_at: datetime | None = None
+
+
+class JobListResponse(BaseModel):
+    """One page of the caller's Jobs, newest first."""
+
+    items: list[JobResponse]
+    limit: int
+    offset: int
 
 
 class UploadKind(StrEnum):

@@ -15,6 +15,8 @@ downloads/
 eggs/
 .eggs/
 lib/
+# Python's lib/ rule above must not hide the Flutter app's sources.
+!/mobile/lib/
 lib64/
 parts/
 sdist/
@@ -51,11 +53,8 @@ coverage.xml
 *.mo
 *.pot
 
-# Django stuff:
+# Logs
 *.log
-.static_storage/
-.media/
-local_settings.py
 
 # Flask stuff:
 instance/
@@ -76,8 +75,6 @@ target/
 # pyenv
 .python-version
 
-# celery beat schedule file
-celerybeat-schedule
 
 # SageMath parsed files
 *.sage.py
@@ -108,11 +105,20 @@ venv.bak/
 .env
 .env.*
 !.env.example
-final-project.json
-**/final-project.json
 *credentials*.json
 *service-account*.json
 .aws/
 emulator-state/
 *.pem
 *.key
+
+# Terraform / OpenTofu local state and secrets
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars.secret
+secrets.auto.tfvars
+crash.log
+
+# Terraform archive_file output
+infra/modules/*/.build/

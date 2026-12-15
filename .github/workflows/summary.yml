@@ -1,0 +1,127 @@
+# Always-reporting `summary` check (Requirements 14.2, 14.11, 14.12).
+#
+# Path-filtered workflows (backend, infra, mobile, docs, security) do not start when their paths
+# are untouched, and a required check that never starts blocks the pull request forever. This
+# workflow has no path filter, so it starts on every pull request. It works out from the list of
+# changed files which of those workflows must run, waits for them on the same head commit, and
+# reports one status:
+#   - success when every expected workflow succeeded, or when none was expected (skipped);
+#   - failure when an expected workflow failed, was cancelled, or never started within the timeout.
+#
+# BRANCH PROTECTION (document in README, Requirement 14.11). Settings > Branches > rule for `main`:
+#   - Require a pull request before merging, with 1 required approval.
+#   - Require status checks to pass before merging, and select ONLY the check named `summary`.
+#     Do not select the individual workflow jobs: they are skipped for untouched paths and a
+#     skipped required job from a path-filtered workflow is never reported.
+#   - Require branches to be up to date before merging (recommended).
+#
+# KEEP IN SYNC: the path rules in the `detect` step mirror the `on.*.paths` filters of backend.yml,
+# infra.yml, mobile.yml, docs.yml and security.yml. When a filter changes, change the rule here.
+# Changing this file itself runs no other workflow, and `summary` then reports success.
+#
+# Not supported: merge queue (`merge_group`). Add that trigger and read the head SHA from
+# github.event.merge_group.head_sha if a merge queue is enabled.
+# No third-party actions are used, so there is nothing to pin. `gh` is preinstalled on the runner.
+name: Summary
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions: {}
+
+concurrency:
+  group: summary-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  summary:
+    name: summary
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      actions: read # list workflow runs for the head commit
+      pull-requests: read # list the files changed by the pull request
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      POLL_SECONDS: "20"
+      START_TIMEOUT_SECONDS: "300" # how long an expected workflow may take to appear
+    steps:
+      - name: Detect which workflows must run
+        id: detect
+        run: |
+          set -euo pipefail
+          mapfile -t files < <(gh api --paginate "repos/${REPO}/pulls/${PR_NUMBER}/files" \
+            --jq '.[] | .filename, (.previous_filename // empty)')
+          echo "Changed files: ${#files[@]}"
+          expected=()
+          add() { [[ " ${expected[*]:-} " == *" $1 "* ]] || expected+=("$1"); }
+          for f in "${files[@]}"; do
+            case "$f" in
+              backend/* | scripts/export_openapi.py | docs/openapi.yaml | .github/workflows/backend.yml)
+                add backend.yml ;;&
+              infra/* | .github/workflows/infra.yml)
+                add infra.yml ;;&
+              mobile/* | docs/openapi.yaml | .github/workflows/mobile.yml)
+                add mobile.yml ;;&
+              docs/* | README.md | CONTRIBUTING.md | backend/api/* | .github/workflows/docs.yml)
+                add docs.yml ;;&
+              backend/* | requirements*.txt | .github/workflows/security.yml)
+                add security.yml ;;&
+            esac
+          done
+          echo "Expected workflows: ${expected[*]:-none}"
+          echo "expected=${expected[*]:-}" >> "$GITHUB_OUTPUT"
+
+      - name: Wait for the expected workflows
+        env:
+          EXPECTED: ${{ steps.detect.outputs.expected }}
+        run: |
+          set -euo pipefail
+          if [ -z "${EXPECTED}" ]; then
+            echo "No path-filtered workflow applies to this pull request. Nothing to wait for."
+            exit 0
+          fi
+          start=$SECONDS
+          declare -A result=()
+          for wf in ${EXPECTED}; do result[$wf]=pending; done
+          while :; do
+            pending=0
+            for wf in ${EXPECTED}; do
+              [ "${result[$wf]}" = pending ] || continue
+              # Newest run for this commit and workflow file. A superseded run is cancelled by
+              # its concurrency group, so only the newest one counts.
+              run=$(gh api "repos/${REPO}/actions/workflows/${wf}/runs?head_sha=${HEAD_SHA}&event=pull_request&per_page=1" \
+                --jq '.workflow_runs[0] | if . == null then "none" else "\(.status) \(.conclusion // "-") \(.html_url)" end')
+              read -r status conclusion url <<< "${run}"
+              if [ "${status}" = none ]; then
+                if (( SECONDS - start > START_TIMEOUT_SECONDS )); then
+                  echo "::error::${wf} was expected but never started for ${HEAD_SHA}."
+                  result[$wf]=failed
+                else
+                  pending=1
+                fi
+              elif [ "${status}" = completed ]; then
+                case "${conclusion}" in
+                  success | skipped | neutral)
+                    echo "${wf}: ${conclusion} (${url})"; result[$wf]=passed ;;
+                  *)
+                    echo "::error::${wf} finished with '${conclusion}': ${url}"; result[$wf]=failed ;;
+                esac
+              else
+                pending=1
+              fi
+            done
+            failed=0
+            for wf in ${EXPECTED}; do [ "${result[$wf]}" = failed ] && failed=1; done
+            if (( failed )); then echo "A required workflow did not succeed."; exit 1; fi
+            if (( ! pending )); then echo "All expected workflows succeeded."; exit 0; fi
+            sleep "${POLL_SECONDS}"
+          done

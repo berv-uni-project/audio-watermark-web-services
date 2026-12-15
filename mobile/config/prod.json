@@ -1,0 +1,7 @@
+{
+  "API_BASE_URL": "https://api.example.invalid",
+  "AUTH0_DOMAIN": "REPLACE-prod-tenant.auth0.com",
+  "AUTH0_CLIENT_ID": "REPLACE_WITH_PROD_MOBILE_CLIENT_ID",
+  "AUTH0_AUDIENCE": "REPLACE_WITH_PROD_API_AUDIENCE",
+  "AUTH0_REDIRECT_URI": "com.audiowatermark.audiowatermark://callback"
+}

@@ -1,0 +1,279 @@
+name: infra
+
+# Terraform checks, plan and deploy for infra/ (Requirements 10.8, 10.9, 10.10).
+#
+# Pull request: format check, validate, static security scan, then one plan per Environment.
+#   Each plan summary is posted as a comment on the pull request.
+# Push to main: deploy to dev automatically, then staging, then prod. The staging and prod jobs
+#   wait for a manual approval through GitHub Environments (required reviewers).
+#
+# AWS access uses GitHub OIDC only. No AWS access key is stored as a secret.
+#
+# One-time GitHub setup (see infra/README.md):
+#   Environments dev, staging, prod. Staging and prod need required reviewers.
+#   Environment variable AWS_DEPLOY_ROLE_ARN in each Environment: the IAM role for apply,
+#     with a trust policy limited to repo:<owner>/<repo>:environment:<env>.
+#   Repository variables AWS_PLAN_ROLE_ARN_DEV, _STAGING and _PROD: read-only IAM roles for plan,
+#     with a trust policy limited to pull requests of this repository.
+#   Repository variable AWS_REGION (default us-east-1), optional CERTIFICATE_ARN_STAGING / _PROD.
+#   Secrets AUTH0_CLIENT_ID and AUTH0_CLIENT_SECRET (Auth0 machine-to-machine application).
+
+on:
+  pull_request:
+    paths:
+      - "infra/**"
+      - ".github/workflows/infra.yml"
+  push:
+    branches: [main]
+    paths:
+      - "infra/**"
+      - ".github/workflows/infra.yml"
+
+permissions: {}
+
+env:
+  TF_VERSION: "1.10.5"
+  CHECKOV_VERSION: "3.4.15"
+  PYTHON_VERSION: "3.14"
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+  TF_PLUGIN_CACHE_DIR: ${{ github.workspace }}/.terraform-plugin-cache
+  AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+
+concurrency:
+  group: infra-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    name: Format, validate and security scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - name: Cache Terraform providers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.TF_PLUGIN_CACHE_DIR }}
+          key: terraform-providers-${{ runner.os }}-${{ hashFiles('infra/**/.terraform.lock.hcl') }}
+          restore-keys: terraform-providers-${{ runner.os }}-
+
+      - name: Create the provider cache directory
+        run: mkdir -p "$TF_PLUGIN_CACHE_DIR"
+
+      - name: Format check
+        run: terraform fmt -check -recursive -diff infra
+
+      - name: Validate the root module and its modules
+        run: |
+          terraform -chdir=infra/stack init -backend=false
+          terraform -chdir=infra/stack validate
+          terraform -chdir=infra/bootstrap init -backend=false
+          terraform -chdir=infra/bootstrap validate
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Static security scan (Checkov)
+        run: |
+          python -m pip install --no-input "checkov==${CHECKOV_VERSION}"
+          checkov --directory infra --framework terraform --quiet --compact
+
+  plan:
+    name: Plan (${{ matrix.env }})
+    needs: checks
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - env: dev
+            role_arn: ${{ vars.AWS_PLAN_ROLE_ARN_DEV }}
+            certificate_arn: ""
+          - env: staging
+            role_arn: ${{ vars.AWS_PLAN_ROLE_ARN_STAGING }}
+            certificate_arn: ${{ vars.CERTIFICATE_ARN_STAGING }}
+          - env: prod
+            role_arn: ${{ vars.AWS_PLAN_ROLE_ARN_PROD }}
+            certificate_arn: ${{ vars.CERTIFICATE_ARN_PROD }}
+    permissions:
+      contents: read
+      id-token: write # OIDC token for aws-actions/configure-aws-credentials
+      pull-requests: write # post the plan summary
+    env:
+      AUTH0_CLIENT_ID: ${{ secrets.AUTH0_CLIENT_ID }}
+      AUTH0_CLIENT_SECRET: ${{ secrets.AUTH0_CLIENT_SECRET }}
+      TF_VAR_certificate_arn: ${{ matrix.certificate_arn }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - name: Cache Terraform providers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.TF_PLUGIN_CACHE_DIR }}
+          key: terraform-providers-${{ runner.os }}-${{ hashFiles('infra/**/.terraform.lock.hcl') }}
+          restore-keys: terraform-providers-${{ runner.os }}-
+
+      - name: Create the provider cache directory
+        run: mkdir -p "$TF_PLUGIN_CACHE_DIR"
+
+      - name: Configure AWS credentials (OIDC, read-only plan role)
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ matrix.role_arn }}
+          role-session-name: infra-plan-${{ matrix.env }}-${{ github.run_id }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Init
+        run: terraform -chdir=infra/stack init -reconfigure -backend-config="../envs/${{ matrix.env }}/backend.hcl"
+
+      # The plan role is read-only, so it cannot write the S3 lock file: plan without a lock.
+      - name: Plan
+        id: plan
+        run: |
+          set +e
+          terraform -chdir=infra/stack plan -lock=false -detailed-exitcode \
+            -var-file="../envs/${{ matrix.env }}/terraform.tfvars" -out=tfplan -no-color \
+            > "$RUNNER_TEMP/plan-full.txt" 2>&1
+          code=$?
+          set -e
+          if [ "$code" -eq 1 ]; then
+            tail -n 60 "$RUNNER_TEMP/plan-full.txt" > "$RUNNER_TEMP/plan-summary.txt"
+            echo "status=failed" >> "$GITHUB_OUTPUT"
+          else
+            # Resource lines and the final count only. Values of attributes are not repeated.
+            grep -E '^(  # |Plan:|No changes\.|Changes to Outputs)' "$RUNNER_TEMP/plan-full.txt" \
+              > "$RUNNER_TEMP/plan-summary.txt" || true
+            [ -s "$RUNNER_TEMP/plan-summary.txt" ] || echo "No changes." > "$RUNNER_TEMP/plan-summary.txt"
+            echo "status=ok" >> "$GITHUB_OUTPUT"
+          fi
+          exit 0
+
+      - name: Write the job summary
+        env:
+          PLAN_STATUS: ${{ steps.plan.outputs.status }}
+        run: |
+          {
+            echo "### Terraform plan: ${{ matrix.env }} (${PLAN_STATUS})"
+            echo '```'
+            head -c 60000 "$RUNNER_TEMP/plan-summary.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Post the plan on the pull request
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          PLAN_ENV: ${{ matrix.env }}
+          PLAN_STATUS: ${{ steps.plan.outputs.status }}
+        with:
+          script: |
+            const fs = require('fs');
+            const env = process.env.PLAN_ENV;
+            const marker = `<!-- infra-plan:${env} -->`;
+            const summary = fs.readFileSync(`${process.env.RUNNER_TEMP}/plan-summary.txt`, 'utf8').slice(0, 60000);
+            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const body = [
+              marker,
+              `### Terraform plan: \`${env}\` (${process.env.PLAN_STATUS})`,
+              '```',
+              summary,
+              '```',
+              `[Workflow run](${run})`,
+            ].join('\n');
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
+            const existing = comments.find((c) => c.body && c.body.startsWith(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }
+
+      - name: Fail when the plan failed
+        if: steps.plan.outputs.status == 'failed'
+        run: exit 1
+
+  # One job per Environment, run one after the other (max-parallel 1, in matrix order).
+  # dev has no protection rule, so it deploys at once. staging and prod pause until a required
+  # reviewer approves the GitHub Environment. A rejected or failed Environment stops the next ones.
+  deploy:
+    name: Deploy ${{ matrix.env }}
+    needs: checks
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: ${{ matrix.env }}
+    concurrency:
+      group: infra-deploy-${{ matrix.env }}
+      cancel-in-progress: false
+    strategy:
+      max-parallel: 1
+      fail-fast: true
+      matrix:
+        env: [dev, staging, prod]
+    permissions:
+      contents: read
+      id-token: write # OIDC token for aws-actions/configure-aws-credentials
+    env:
+      AUTH0_CLIENT_ID: ${{ secrets.AUTH0_CLIENT_ID }}
+      AUTH0_CLIENT_SECRET: ${{ secrets.AUTH0_CLIENT_SECRET }}
+      TF_VAR_certificate_arn: ${{ matrix.env == 'staging' && vars.CERTIFICATE_ARN_STAGING || matrix.env == 'prod' && vars.CERTIFICATE_ARN_PROD || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - name: Cache Terraform providers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.TF_PLUGIN_CACHE_DIR }}
+          key: terraform-providers-${{ runner.os }}-${{ hashFiles('infra/**/.terraform.lock.hcl') }}
+          restore-keys: terraform-providers-${{ runner.os }}-
+
+      - name: Create the provider cache directory
+        run: mkdir -p "$TF_PLUGIN_CACHE_DIR"
+
+      - name: Configure AWS credentials (OIDC, deploy role)
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          role-session-name: infra-deploy-${{ matrix.env }}-${{ github.run_id }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Init
+        run: terraform -chdir=infra/stack init -reconfigure -backend-config="../envs/${{ matrix.env }}/backend.hcl"
+
+      - name: Plan
+        run: |
+          terraform -chdir=infra/stack plan \
+            -var-file="../envs/${{ matrix.env }}/terraform.tfvars" -out=tfplan
+
+      # Applies exactly the plan made in the previous step.
+      - name: Apply
+        run: terraform -chdir=infra/stack apply tfplan

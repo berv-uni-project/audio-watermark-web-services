@@ -31,10 +31,9 @@ Content was rephrased for compliance with licensing restrictions.
 
 ### Items for user confirmation
 
-Two minor points are still undecided. This design gives a recommendation for each and does not treat either as settled.
+One minor point is still undecided. This design gives a recommendation and does not treat it as settled.
 
-1. **Unsupported payload type rejection (new, not in requirements).** Requirement 7.7 validates text Payloads, and 16.11 to 16.14 validate images, but nothing states the response for an unknown `payload_type` value. *Recommendation:* add one acceptance criterion: "IF an embed request names a Payload type other than `image`, `text`, or `reference`, THEN THE API SHALL reject it with HTTP 422." The design already rejects unknown values through the Pydantic enum, so the criterion costs no extra code. It is written into the design as a provisional behaviour (Component: `EmbedRequest`, Property 12) and needs your confirmation before the requirement is added.
-2. **Health endpoints and the anonymous rate limit (conflict between Requirements 3.1 and 15.6).** Liveness and readiness are unauthenticated, so Requirement 15.6 would count them against the anonymous limit of 60 requests per minute per IP. Load balancer and ECS probes call them far more often and would trigger HTTP 429 and false restarts. *Recommendation:* exempt the liveness and readiness endpoints from rate limiting, and keep the OpenAPI schema endpoint limited. The design implements the exemption through a configurable path allow-list (`RATE_LIMIT_EXEMPT_PATHS`, default `/health/live,/health/ready`). It needs your confirmation before Requirement 15.6 is amended.
+1. **Health endpoints and the anonymous rate limit (conflict between Requirements 3.1 and 15.6).** Liveness and readiness are unauthenticated, so Requirement 15.6 would count them against the anonymous limit of 60 requests per minute per IP. Load balancer and ECS probes call them far more often and would trigger HTTP 429 and false restarts. *Recommendation:* exempt the liveness and readiness endpoints from rate limiting, and keep the OpenAPI schema endpoint limited. The design implements the exemption through a configurable path allow-list (`RATE_LIMIT_EXEMPT_PATHS`, default `/health/live,/health/ready`). It needs your confirmation before Requirement 15.6 is amended.
 
 ## Architecture
 
@@ -186,7 +185,7 @@ Internal modules:
 
 ```python
 class EmbedRequest(BaseModel):
-    payload_type: PayloadType            # unknown values -> 422 (pending confirmation, see Overview)
+    payload_type: PayloadType            # unknown values -> 422 (Req 7.8)
     audio_key: str
     watermark_key: SecretStr = Field(min_length=8)   # Req 8.13
     profile: str = "standard"
@@ -707,13 +706,12 @@ For any environment-variable mapping with one or more required variables missing
 
 **Validates: Requirements 1.2**
 
-### Property 38: Unsupported Payload type is rejected (pending confirmation)
+### Property 38: Unsupported Payload type is rejected
 
 For any embed request naming a `payload_type` value other than `image`, `text`, or `reference`, the API SHALL reject the request with HTTP 422.
 
-**Validates: Requirements 7.0**
+**Validates: Requirements 7.8**
 
-> Requirement 7.0 does not exist yet in `requirements.md`. It is a placeholder number for the recommended new criterion described under "Items for user confirmation" in the Overview. This property is held out of the CI-blocking suite until the user confirms the criterion and it is added to Requirement 7 with a real number.
 
 ### Property 39: Pre-signed URLs use the public endpoint and internal calls use the internal endpoint
 
@@ -785,4 +783,4 @@ def test_codec_round_trip(payload, key):
 - Expensive properties that embed real audio (Properties 2, 3, 5, 6, 12, 13) use short synthetic audio buffers (fractions of a second, generated in-memory) rather than the full sample corpus, so 100+ iterations stay fast; the Robustness_Suite separately measures real-world attack recovery on the full corpus as an integration benchmark.
 - Properties that touch S3 or Redis (8, 19, 22, 23, 25, 26, 30, 31, 32, 35, 39, 40) run against the Local_Emulator and Redis containers already used for integration tests (the same emulator setup as the Local_Stack and the CI_Pipeline), or against in-memory fakes behind the same interface when iteration count makes the container too slow; both paths assert the same property.
 - Property 35's exempt-path clause is written so it can be deleted with a one-line diff if the user declines the recommended exemption (see Overview and the note under Property 35).
-- Property 38 is written but held out of the default CI-blocking suite (marked informational) until Requirement 7 is amended to include the unsupported-payload-type criterion, consistent with it not yet being an approved requirement.
+- Property 38 runs in the default CI-blocking suite (Req 7.8).

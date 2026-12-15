@@ -5,7 +5,7 @@ window index is ``floor(now / window_seconds)``, which is the minute for the def
 A request over the limit gets a :class:`RateLimitExceeded` carrying the seconds until the window
 ends, which :func:`rate_limit_exceeded_handler` turns into HTTP 429 with ``Retry-After``.
 
-There is no exemption list yet (task 15).
+Paths in ``RATE_LIMIT_EXEMPT_PATHS`` are skipped by ``RateLimitMiddleware`` in ``api.app``.
 """
 
 from __future__ import annotations

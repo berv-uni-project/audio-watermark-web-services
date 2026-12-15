@@ -1,0 +1,40 @@
+# API image (Requirements 2.7, 2.8, 2.11, 18.8, 18.20). Build context: backend/
+#
+#   docker build -f Dockerfile.api -t watermark-api backend
+#
+# The same image runs locally, in CI and in production. Local and CI differ only in environment
+# values and mounts. The one-off migration step uses this image with another command:
+#
+#   docker run --rm --env DATABASE_URL watermark-api alembic upgrade head
+#
+# The base tag is pinned to an exact Python release and Debian release (Requirement 2.11).
+ARG PYTHON_IMAGE=python:3.15.2-slim-bookworm
+
+FROM ${PYTHON_IMAGE} AS build
+ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+RUN python -m venv /opt/venv
+WORKDIR /build
+COPY requirements-core.txt requirements-api.txt ./
+RUN /opt/venv/bin/pip install -r requirements-api.txt
+
+FROM ${PYTHON_IMAGE} AS runtime
+ENV PATH="/opt/venv/bin:${PATH}" \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PORT=8000
+# Non-root user with a fixed id, so bind mounts and Podman user namespaces are predictable.
+RUN groupadd --system --gid 10001 app \
+    && useradd --system --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app
+COPY --from=build /opt/venv /opt/venv
+WORKDIR /app
+COPY --chown=root:root watermark_core ./watermark_core
+COPY --chown=root:root api ./api
+COPY --chown=root:root alembic ./alembic
+COPY --chown=root:root alembic.ini ./alembic.ini
+COPY --chown=root:root docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod 0755 /usr/local/bin/docker-entrypoint.sh
+USER 10001:10001
+EXPOSE 8000
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
+# --proxy-headers and trusted proxies are set through FORWARDED_ALLOW_IPS in the Environment.
+CMD ["sh", "-c", "exec uvicorn api.app:create_app --factory --host 0.0.0.0 --port \"${PORT}\" --proxy-headers"]

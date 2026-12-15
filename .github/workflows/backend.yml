@@ -1,0 +1,243 @@
+# CI for the new backend (backend/). Requirements 8.14, 12.3, 14.3, 14.4, 17.7, 17.13, 17.14,
+# 17.15, 18.10, 18.19. The legacy workflows (python.yml, docker.yml, ...) are not touched.
+#
+# Jobs: lint, openapi (drift check), migrations (alembic on an empty PostgreSQL), tests (unit
+# tests and Robustness_Suite smoke with PostgreSQL, Redis and the Local_Emulator), images.
+# The emulator and Init_Service are built from backend/emulator and started with the same
+# compose files as `make test` (docker-compose.yml + docker-compose.ci.yml, no dev override).
+# Actions are pinned to full commit SHAs. The tag is in the trailing comment.
+name: Backend
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - "backend/**"
+      - "scripts/export_openapi.py"
+      - "docs/openapi.yaml"
+      - ".github/workflows/backend.yml"
+  pull_request:
+    paths:
+      - "backend/**"
+      - "scripts/export_openapi.py"
+      - "docs/openapi.yaml"
+      - ".github/workflows/backend.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.15"
+  # Requirement 18.10: no telemetry from the emulator or the Init_Service in CI.
+  EMULATOR_TELEMETRY: "off"
+  # Throwaway values for a stack that lives for one job. Not secrets.
+  POSTGRES_USER: watermark
+  POSTGRES_PASSWORD: ci-only-postgres-password
+  POSTGRES_DB: watermark
+  SECRET_KEY: ci-only-secret-key-not-a-secret
+  EMULATOR_PORT: "9297"
+  EMULATOR_STATE_DIR: ${{ github.workspace }}/.emulator-state
+  S3_BUCKET: watermark-local
+  HYPOTHESIS_PROFILE: ci
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  lint:
+    name: Ruff and pylint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements-*.txt
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-lint.txt
+      - name: Ruff format check
+        run: ruff format --check .
+      - name: Ruff
+        run: ruff check .
+      - name: Pylint
+        run: pylint watermark_core api worker
+
+  openapi:
+    name: OpenAPI drift check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements-*.txt
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements-api.txt
+      - name: Fail when docs/openapi.yaml is out of date
+        run: python scripts/export_openapi.py --check
+
+  migrations:
+    name: Alembic on empty PostgreSQL
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:19-alpine
+        env:
+          POSTGRES_USER: watermark
+          POSTGRES_PASSWORD: ci-only-postgres-password
+          POSTGRES_DB: watermark
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U watermark -d watermark"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql+psycopg://watermark:ci-only-postgres-password@127.0.0.1:5432/watermark
+    defaults:
+      run:
+        shell: bash
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements-*.txt
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-api.txt
+      - name: Apply migrations to the empty database
+        run: alembic upgrade head
+      - name: Models and migrations agree
+        run: alembic check
+
+  tests:
+    name: Tests with PostgreSQL, Redis and Local_Emulator
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:19-alpine
+        env:
+          POSTGRES_USER: watermark
+          POSTGRES_PASSWORD: ci-only-postgres-password
+          POSTGRES_DB: watermark
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U watermark -d watermark"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 127.0.0.1:6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql+psycopg://watermark:ci-only-postgres-password@127.0.0.1:5432/watermark
+      REDIS_URL: redis://127.0.0.1:6379/0
+      AWS_CA_BUNDLE: ${{ github.workspace }}/.emulator-state/ca.pem
+      AWS_SHARED_CREDENTIALS_FILE: ${{ github.workspace }}/.emulator-state/credentials
+      S3_INTERNAL_ENDPOINT: https://127.0.0.1:9297
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements-*.txt
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg libsndfile1
+      - name: Install dependencies
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-lint.txt
+      # Same build and start as `make test`: emulator image from backend/emulator, then the
+      # Init_Service (bucket, lifecycle rule, read back, probe). A failing init fails the job.
+      - name: Create the Emulator_State_Folder
+        run: |
+          mkdir -p "$EMULATOR_STATE_DIR"
+          chmod a+rwx "$EMULATOR_STATE_DIR"
+      - name: Build and start the Local_Emulator
+        working-directory: backend
+        run: >-
+          docker compose -f docker-compose.yml -f docker-compose.ci.yml
+          up -d --build --wait emulator
+      - name: Initialise the Local_Emulator
+        working-directory: backend
+        run: >-
+          docker compose -f docker-compose.yml -f docker-compose.ci.yml
+          run --rm init
+      - name: Unit and property tests
+        working-directory: backend
+        run: python -m pytest -m "not slow"
+      - name: Robustness_Suite smoke
+        working-directory: backend
+        run: python -m watermark_core.robustness --smoke --json robustness-smoke.json
+      - name: Emulator logs on failure
+        if: failure()
+        working-directory: backend
+        run: >-
+          docker compose -f docker-compose.yml -f docker-compose.ci.yml
+          logs --no-color emulator
+      - name: Stop the stack
+        if: always()
+        working-directory: backend
+        run: >-
+          docker compose -f docker-compose.yml -f docker-compose.ci.yml
+          down --remove-orphans
+
+  images:
+    name: Build API and Worker images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # Exposes the runtime variables that the type=gha cache in docker-compose.ci.yml needs.
+      - uses: crazy-max/ghaction-github-runtime@878d8b7a6623bf7103d29f99dc61bf060c1253a5 # v4.1.0
+      - name: Build the images used locally and in production
+        working-directory: backend
+        run: >-
+          docker compose -f docker-compose.yml -f docker-compose.ci.yml
+          build api worker

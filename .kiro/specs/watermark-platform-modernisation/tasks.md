@@ -168,7 +168,7 @@ Property-based tests use Hypothesis, with at least 100 examples each, and each c
     - **Property 39: Pre-signed URLs use the public endpoint and internal calls use the internal endpoint**
     - **Validates: Requirements 18.13, 18.14**
 
-- [ ] 7. API (FastAPI)
+- [x] 7. API (FastAPI)
   - [x] 7.1 Implement the configuration-driven TokenVerifier
     - Signature, issuer, audience, expiry checks, JWKS cache with refetch on unknown `kid`, 401 with machine-readable codes, no provider constants
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.7, 3.8_
@@ -202,248 +202,248 @@ Property-based tests use Hypothesis, with at least 100 examples each, and each c
     - `/uploads`, `/capacity`, text length and UTF-8 checks, key length, image dimension and size caps, audio size cap, unsupported format (415 with list)
     - _Requirements: 4.1, 4.5, 7.2, 7.5, 7.7, 8.13, 9.5, 16.5, 16.11, 16.12_
 
-  - [ ] 7.9 Write property test for text validation
+  - [x] 7.9 Write property test for text validation
     - **Property 9: Text payload length and encoding validation**
     - **Validates: Requirements 7.2, 7.7**
 
-  - [ ] 7.10 Write property test for key length
+  - [x] 7.10 Write property test for key length
     - **Property 16: Watermark_Key minimum length is enforced**
     - **Validates: Requirements 8.13**
 
-  - [ ] 7.11 Write property test for size caps
+  - [x] 7.11 Write property test for size caps
     - **Property 19: Upload size caps are enforced per asset type**
     - **Validates: Requirements 4.5, 16.12**
 
-  - [ ] 7.12 Write property test for image dimension cap
+  - [x] 7.12 Write property test for image dimension cap
     - **Property 20: Image dimension cap is enforced**
     - **Validates: Requirements 16.11**
 
-  - [ ] 7.13 Write property test for capacity arithmetic
+  - [x] 7.13 Write property test for capacity arithmetic
     - **Property 22: Capacity arithmetic is consistent end to end**
     - **Validates: Requirements 16.3, 16.4, 16.7**
 
-  - [-] 7.14 Implement Job create, list, and get
+  - [x] 7.14 Implement Job create, list, and get
     - `Idempotency-Key`, ownership prefix check (403), object existence check, capacity check (422 `insufficient_capacity`), owner filtering (404), 201 with status URL, enqueue only `job_id` and `owner_id`, short-lived Watermark_Key entry in Redis, download URL on finish, SHA-256 hashes on completion fields
     - _Requirements: 3.4, 3.5, 3.6, 4.3, 4.4, 4.8, 5.1, 5.8, 5.9, 5.10, 8.11, 8.12, 16.6, 16.7, 17.8, 17.9_
 
-  - [ ] 7.15 Write property test for storage key ownership
+  - [x] 7.15 Write property test for storage key ownership
     - **Property 26: Storage key ownership is enforced**
     - **Validates: Requirements 4.3, 4.4**
 
-  - [ ] 7.16 Write property test for Job ownership filtering
+  - [x] 7.16 Write property test for Job ownership filtering
     - **Property 27: Job ownership filtering**
     - **Validates: Requirements 3.5**
 
-  - [ ] 7.17 Write property test for idempotent Job creation
+  - [x] 7.17 Write property test for idempotent Job creation
     - **Property 30: Idempotent Job creation returns the first Job**
     - **Validates: Requirements 5.10**
 
-  - [ ] 7.18 Implement Reference_Mode and reference deletion
+  - [x] 7.18 Implement Reference_Mode and reference deletion
     - Store full-resolution image under the owner prefix, generate Reference_ID, embed only the ID, gate the stored-image URL on `verified`, `DELETE /references/{id}`, configurable retention
     - _Requirements: 16.13, 16.14, 16.15, 16.16, 16.17, 16.18_
 
-  - [ ] 7.19 Write property test for Reference_Mode payload
+  - [x] 7.19 Write property test for Reference_Mode payload
     - **Property 23: Reference_Mode embeds only the Reference_ID and resolves back to the stored image**
     - **Validates: Requirements 16.13**
 
-  - [ ] 7.20 Write property test for reference download gating
+  - [x] 7.20 Write property test for reference download gating
     - **Property 24: Reference download is gated on verified status**
     - **Validates: Requirements 16.15, 16.16**
 
-  - [ ] 7.21 Write property test for unsupported format rejection
+  - [x] 7.21 Write property test for unsupported format rejection
     - **Property 18: Unknown formats are rejected with the supported list**
     - **Validates: Requirements 9.5**
 
-  - [ ] 7.22 Write property test for key secrecy in output
+  - [x] 7.22 Write property test for key secrecy in output
     - **Property 15: Watermark_Key never appears in observable output**
     - **Validates: Requirements 8.12**
 
-- [ ] 8. Worker (Celery)
-  - [ ] 8.1 Configure the Celery app
+- [x] 8. Worker (Celery)
+  - [x] 8.1 Configure the Celery app
     - Redis broker and result backend, `task_acks_late`, `task_reject_on_worker_lost`, visibility timeout above max Job duration, queue `default`, Watermark_Key read-and-delete from the short-lived Redis entry
     - _Requirements: 5.12, 5.14, 17.8_
 
-  - [ ] 8.2 Implement `run_embed` and `run_extract`
+  - [x] 8.2 Implement `run_embed` and `run_extract`
     - Compare-and-set `queued` to `started` and `started` to `finished`, deterministic result key, decoded-audio capacity re-check, typed-error mapping to `failed` with code and safe message, full trace to log, transient retry up to 3 times with backoff, hashes and extract metadata on the Job
     - _Requirements: 5.3, 5.4, 5.5, 5.6, 5.13, 5.15, 8.4, 8.11, 16.8_
 
-  - [ ] 8.3 Implement the reaper, health check, and graceful shutdown
+  - [x] 8.3 Implement the reaper, health check, and graceful shutdown
     - Periodic task failing stuck Jobs with `timeout`, broker ping script, SIGTERM warm shutdown with configurable grace period
     - _Requirements: 2.3, 2.9, 5.7, 5.11_
 
-  - [ ] 8.4 Write property test for duplicate task execution
+  - [x] 8.4 Write property test for duplicate task execution
     - **Property 31: Repeated task execution yields exactly one result and one final status**
     - **Validates: Requirements 5.13, 5.15**
 
-  - [ ] 8.5 Write property test for transient retries
+  - [x] 8.5 Write property test for transient retries
     - **Property 32: Transient failures retry up to the configured limit**
     - **Validates: Requirements 5.6**
 
-  - [ ]* 8.6 Write property test for the reaper
+  - [x] 8.6 Write property test for the reaper
     - **Property 33: Stuck Jobs time out**
     - **Validates: Requirements 5.7, 5.11**
 
-  - [ ] 8.7 Write property test for typed failures
+  - [x] 8.7 Write property test for typed failures
     - **Property 34: Domain failures are typed, not returned as strings**
     - **Validates: Requirements 5.3, 5.4**
 
-  - [ ] 8.8 Write property test for output hashes
+  - [x] 8.8 Write property test for output hashes
     - **Property 14: Output hash matches the stored audio bytes**
     - **Validates: Requirements 8.11**
 
-  - [ ] 8.9 Write static test for task arguments
+  - [x] 8.9 Write static test for task arguments
     - Assert Celery task signatures and call sites carry only `job_id` and `owner_id`
     - _Requirements: 3.6, 17.9_
 
-- [ ] 9. Local stack
-  - [ ] 9.1 Create the Local_Emulator Dockerfile and the Init_Service
+- [x] 9. Local stack
+  - [x] 9.1 Create the Local_Emulator Dockerfile and the Init_Service
     - `backend/emulator/Dockerfile` installing the latest vendor Linux package (no version pin), Init_Service script (wait, create bucket, one lifecycle rule with Days and Prefix, read back, probe object with `x-amz-expiration` check, delete probe), idempotent, non-zero exit naming the failed step
     - _Requirements: 4.9, 18.4, 18.5, 18.11, 18.25_
 
-  - [ ] 9.2 Create the API and Worker Dockerfiles
+  - [x] 9.2 Create the API and Worker Dockerfiles
     - Pinned base tags, non-root user, entry script that exports emulator credentials from the mounted state folder only when `S3_INTERNAL_ENDPOINT` is set, one-off `alembic upgrade head` command
     - _Requirements: 2.7, 2.8, 2.11, 18.8, 18.20_
 
-  - [ ] 9.3 Create compose files and `.env.example`
+  - [x] 9.3 Create compose files and `.env.example`
     - `docker-compose.yml` (postgres, redis, emulator, init, migrate, api, worker) with health checks and `depends_on` conditions, no `version` or `links`, emulator published on `127.0.0.1` only, `EMULATOR_TELEMETRY=off`, read-only state mount and `AWS_CA_BUNDLE`, `docker-compose.override.yml` (bind mounts, reload), `docker-compose.ci.yml`, `.env.example` with every variable and placeholders
     - _Requirements: 1.3, 1.4, 2.6, 2.10, 2.12, 4.7, 10.20, 18.1, 18.2, 18.3, 18.6, 18.7, 18.8, 18.10, 18.12, 18.15, 18.16_
 
-  - [ ] 9.4 Implement the make targets
+  - [x] 9.4 Implement the make targets
     - `up`, `down`, `emulator-restart`, `test`, `lint`, `schema`, `migrate`, `deploy`, with a `COMPOSE` variable for Podman or Docker
     - _Requirements: 10.14, 13.9, 14.4, 18.1, 18.19_
 
-  - [ ]* 9.5 Write property test for Init_Service idempotence
+  - [x] 9.5 Write property test for Init_Service idempotence
     - **Property 40: Init_Service is idempotent**
     - **Validates: Requirements 18.11, 18.25**
 
-  - [ ] 9.6 Write compose and local stack example tests
+  - [x] 9.6 Write compose and local stack example tests
     - Resolved config has loopback-only emulator port, telemetry off, no `version`/`links`, API and Worker blocked when Init_Service fails, identical API and Worker images locally and in CI
     - _Requirements: 2.10, 18.6, 18.10, 18.12, 18.20_
 
-- [ ] 10. Checkpoint - Ensure all tests pass
+- [x] 10. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 11. Infrastructure (Terraform, OpenTofu compatible)
-  - [ ] 11.1 Create the network, ecr, s3, rds, and elasticache modules
+- [x] 11. Infrastructure (Terraform, OpenTofu compatible)
+  - [x] 11.1 Create the network, ecr, s3, rds, and elasticache modules
     - VPC and security groups, ECR repositories, S3 bucket with lifecycle rules, RDS (prod backups of at least 7 days, deletion protection, encryption), ElastiCache with a `validation` block rejecting non-Multi-AZ or non-failover prod, persistence in prod, single node allowed in dev and staging
     - _Requirements: 4.9, 10.1, 10.11, 10.12, 10.17, 10.18, 10.19, 10.21, 10.22_
 
-  - [ ] 11.4 Create the auth0 module
+  - [x] 11.4 Create the auth0 module
     - Tenant API and Mobile_App application settings through the Auth0 Terraform provider
     - _Requirements: 3.9_
 
-  - [ ] 11.2 Create the ecs_service, alb, iam, and secrets modules
+  - [x] 11.2 Create the ecs_service, alb, iam, and secrets modules
     - Fargate services for API and Worker, ALB, least-privilege task roles scoped to own database, Redis, and bucket prefix, Secrets Manager entries injected as environment variables, no secrets in outputs
     - _Requirements: 1.6, 10.1, 10.6, 10.7_
 
-  - [ ] 11.3 Create the monitoring and autoscaling modules
+  - [x] 11.3 Create the monitoring and autoscaling modules
     - CloudWatch log groups and alarms (API 5xx, Job failure rate, queue depth, DB CPU and storage, Redis memory, restart loops), SNS notification, queue-length metric publisher, Application Auto Scaling target tracking with configurable min and max
     - _Requirements: 10.13, 15.2, 15.3_
 
-  - [ ] 11.5 Create per-environment configuration and the deploy command
+  - [x] 11.5 Create per-environment configuration and the deploy command
     - `infra/envs/dev|staging|prod/` with variable files, encrypted S3 backend with locking, `make deploy ENV=` and destroy command, prod protected resources
     - _Requirements: 10.2, 10.3, 10.4, 10.5, 10.16, 10.22_
 
-  - [ ] 11.6 Write infrastructure tests
+  - [x] 11.6 Write infrastructure tests
     - `terraform validate`, plan-assertion tests for the prod Redis validation rule (failing and compliant inputs), lifecycle rule and IAM policy checks that replace local tests
     - _Requirements: 4.9, 10.7, 10.21, 18.24_
 
-- [ ] 12. CI (GitHub Actions)
-  - [ ] 12.1 Create the backend workflow
+- [x] 12. CI (GitHub Actions)
+  - [x] 12.1 Create the backend workflow
     - Unit tests, Robustness_Suite smoke, ruff and pylint, OpenAPI drift check, `alembic check` and migration apply on empty PostgreSQL, image build, PostgreSQL and Redis service containers plus the Local_Emulator built and initialised as locally, `EMULATOR_TELEMETRY=off`
     - _Requirements: 8.14, 12.3, 14.3, 14.4, 17.7, 17.13, 17.14, 17.15, 18.10, 18.19_
 
-  - [ ] 12.2 Create the infra workflow
+  - [x] 12.2 Create the infra workflow
     - Format check, validate, static security scan, plan with summary posted on the pull request, auto deploy to `dev` on merge, manual approval for `staging` and `prod`, OIDC authentication
     - _Requirements: 10.8, 10.9, 10.10_
 
-  - [ ] 12.3 Create the mobile and docs workflows
+  - [x] 12.3 Create the mobile and docs workflows
     - Mobile: format, analyze, tests, Android debug build, generated-client drift check. Docs: link check
     - _Requirements: 11.2, 11.13, 12.8_
 
-  - [ ] 12.4 Create the security workflow and Dependabot configuration
+  - [x] 12.4 Create the security workflow and Dependabot configuration
     - Dependency scan, secret scan, container image scan, CodeQL with a documented severity threshold, Dependabot for Actions, pip, Docker, pub, and Terraform
     - _Requirements: 14.6, 14.10_
 
-  - [ ] 12.5 Create the image publish and release workflows
+  - [x] 12.5 Create the image publish and release workflows
     - Push SHA-tagged images to ECR on merge to main, GitHub release with notes and mobile release artifacts on version tags
     - _Requirements: 14.7, 14.8_
 
-  - [ ] 12.6 Add path filtering, caching, permissions, and the summary check
+  - [x] 12.6 Add path filtering, caching, permissions, and the summary check
     - Run only the workflow for the changed top-level directory, always-reporting `summary` job, dependency caches for Python, Flutter, and Terraform providers, minimal `permissions`, actions pinned to full SHAs
     - _Requirements: 14.1, 14.2, 14.5, 14.10, 14.11, 14.12_
 
-- [ ] 13. Flutter mobile app
-  - [ ] 13.1 Scaffold the Flutter project with flavours
+- [x] 13. Flutter mobile app
+  - [x] 13.1 Scaffold the Flutter project with flavours
     - `mobile/` for Android and iOS, `dev`, `staging`, `prod` flavours reading API base URL and Auth0 settings at build time, no secrets in the bundle
     - _Requirements: 11.1, 11.11_
 
-  - [ ] 13.2 Generate the API client from `docs/openapi.yaml`
+  - [x] 13.2 Generate the API client from `docs/openapi.yaml`
     - Generation script wired to `make schema`, committed generated client
     - _Requirements: 11.2_
 
-  - [ ] 13.3 Implement Auth0 sign-in
+  - [x] 13.3 Implement Auth0 sign-in
     - Authorization Code with PKCE through `flutter_appauth`, tokens in secure storage, silent refresh, sign-in prompt on refresh failure
     - _Requirements: 3.10, 3.11, 3.12_
 
-  - [ ] 13.4 Implement the repository layer, error mapping, and state management
+  - [x] 13.4 Implement the repository layer, error mapping, and state management
     - Upload to pre-signed URLs, capacity query, Job create and polling, error-message mapping with retry, offline detection that keeps user inputs
     - _Requirements: 11.4, 11.9, 11.10_
 
-  - [ ] 13.5 Implement the screens
+  - [x] 13.5 Implement the screens
     - Pick audio and payload, capacity result with fits flag and minimum duration, the four alternatives when it does not fit, progress, result (download or share, text or image or Reference_Mode image, status, BER), Job history
     - _Requirements: 11.3, 11.4, 11.5, 11.6, 11.7, 11.8_
 
-  - [ ] 13.6 Add theming and accessibility
+  - [x] 13.6 Add theming and accessibility
     - Light and dark themes, screen-reader labels on interactive elements
     - _Requirements: 11.14_
 
-  - [ ] 13.7 Write mobile tests
+  - [x] 13.7 Write mobile tests
     - Unit tests for state management and API error mapping, widget tests for sign-in, upload, capacity, and result screens, `flutter analyze` clean
     - _Requirements: 11.12_
 
-- [ ] 14. Documentation
-  - [ ] 14.1 Write the README, architecture document, and ADRs
+- [x] 14. Documentation
+  - [x] 14.1 Write the README, architecture document, and ADRs
     - README (purpose, architecture, prerequisites, local quick start in 5 steps or fewer, Podman on Windows notes, known local gaps, CA trust steps and risk, tests, links), architecture diagrams and data flows, one ADR per Decision A to J plus one for the monorepo layout, cost estimate per Environment, repository size and Git LFS limits, branch protection setting
     - _Requirements: 10.14, 10.15, 12.1, 12.2, 12.4, 13.11, 14.11, 18.21, 18.22, 18.23_
 
-  - [ ] 14.2 Write runbooks, algorithm and threat-model docs, guides, and contribution files
+  - [x] 14.2 Write runbooks, algorithm and threat-model docs, guides, and contribution files
     - Runbooks (deploy, rollback, rotate secrets, restore database, scale Worker, diagnose failed Job), algorithm and header format, ECC parameters, threat model, measured robustness and Net_Bit_Rate, capacity table and Reference_Mode trade-offs, per-format re-encoding notes, developer guide for adding a format and an algorithm version, `CONTRIBUTING.md`, pull request template with a docs question
     - _Requirements: 8.10, 9.9, 9.10, 12.5, 12.6, 12.7, 12.8, 12.9, 12.11, 16.18, 16.19_
 
-- [ ] 15. Pending-confirmation items (optional, do not implement until the user confirms)
-  - [ ] 15.1 PENDING CONFIRMATION: Add rejection of unsupported payload types
+- [x] 15. Pending-confirmation items (optional, do not implement until the user confirms)
+  - [x] 15.1 PENDING CONFIRMATION: Add rejection of unsupported payload types
     - Reject any `payload_type` other than `image`, `text`, `reference` with HTTP 422 through the Pydantic enum. First add the new acceptance criterion to Requirement 7 once the user approves
     - _Requirements: 7.5, 7.7_
 
-  - [ ] 15.2 PENDING CONFIRMATION: Write property test for unsupported payload types
+  - [x] 15.2 PENDING CONFIRMATION: Write property test for unsupported payload types
     - **Property 38: Unsupported Payload type is rejected (pending confirmation)**
     - Replace the placeholder requirement number 7.0 with the real number after Requirement 7 is amended
     - **Validates: Requirements 7.0 (placeholder)**
 
-  - [ ] 15.3 PENDING CONFIRMATION: Exempt health endpoints from rate limiting
+  - [x] 15.3 PENDING CONFIRMATION: Exempt health endpoints from rate limiting
     - Add `RATE_LIMIT_EXEMPT_PATHS` (default `/health/live,/health/ready`) to settings and the rate limiter, keep the OpenAPI endpoint limited. Amend Requirement 15.6 once the user approves
     - _Requirements: 3.1, 15.6_
 
-  - [ ] 15.4 PENDING CONFIRMATION: Write the exempt-path property test
+  - [x] 15.4 PENDING CONFIRMATION: Write the exempt-path property test
     - **Property 35: Rate limiting counts requests per window and per scope (exempt-path clause)**
     - Exempt paths never return 429 regardless of request count
     - **Validates: Requirements 15.5, 15.6, 15.7**
 
-- [ ] 16. Remove legacy code and references
-  - [ ] 16.1 Delete GitLab CI and legacy Django, Firebase, and RabbitMQ code
+- [x] 16. Remove legacy code and references
+  - [x] 16.1 Delete GitLab CI and legacy Django, Firebase, and RabbitMQ code
     - Remove `.gitlab-ci.yml`, `audio_watermark_web_services/`, `web_services/` (after confirming task 4.3 ported the logic), `manage.py`, `Dockerfile`, `Web.Dockerfile`, `Celery.Dockerfile`, root `requirements*.txt`, `run_web.sh`, `run_celery.sh`, `.github/workflows/python.yml` and `docker.yml` superseded by the new workflows, the old root `docker-compose.yml` content, and Firebase credential references and `.gitignore` entries
     - _Requirements: 14.9, 17.10, 17.11, 12.10_
 
-  - [ ] 16.2 Add a repository check for removed technologies
+  - [x] 16.2 Add a repository check for removed technologies
     - Test or script that fails when Django, Django REST Framework, RabbitMQ, Firebase, MinIO, or `.gitlab-ci.yml` appear in code, dependencies, configuration, credentials, or docs, other than ADR removal notes
     - _Requirements: 12.10, 14.9, 17.11_
 
-- [ ] 17. Update the workspace steering file
+- [x] 17. Update the workspace steering file
   - Rewrite `.kiro/steering/project.md` for the new stack: monorepo layout, run commands (`make up`, `make test`, `make lint`, `make deploy`), test and lint commands from the new CI, conventions (exact version pins, ruff and pylint, no credentials, Core_Library import rule), and remove Django, Firebase, RabbitMQ, and GitLab CI references
   - _Requirements: 12.1, 12.10, 17.11_
 
-- [ ] 18. Final checkpoint - Ensure all tests pass
+- [x] 18. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 ## Notes

@@ -8,3 +8,5 @@ backend/tests/data/**/*.m4a filter=lfs diff=lfs merge=lfs -text
 # Shell scripts must keep LF endings so they run in Linux containers.
 *.sh text eol=lf
 Makefile text eol=lf
+# Generated API client: fixed LF endings so the CI drift check compares like with like.
+mobile/lib/api/generated/** text eol=lf

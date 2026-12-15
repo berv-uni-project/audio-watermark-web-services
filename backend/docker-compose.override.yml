@@ -1,0 +1,65 @@
+# Development override (Requirements 1.5, 18.2). Docker Compose loads this file automatically
+# next to docker-compose.yml. It changes only mounts, commands and DEBUG for `api` and `worker`,
+# never the images (Requirement 18.20). CI does not load it.
+#
+# Source folders are mounted read-only over the code the image contains. Compose appends these
+# mounts to the ones in docker-compose.yml. The API reloads through uvicorn --reload. The Worker
+# image has no reload tool, so a small polling loop restarts it when a Python file changes.
+
+services:
+  api:
+    environment:
+      DEBUG: "true"
+    command:
+      - sh
+      - -c
+      - exec uvicorn api.app:create_app --factory --host 0.0.0.0 --port "$${PORT}" --proxy-headers --reload --reload-dir /app
+    volumes:
+      - type: bind
+        source: ./watermark_core
+        target: /app/watermark_core
+        read_only: true
+        bind: {create_host_path: false, selinux: z}
+      - type: bind
+        source: ./api
+        target: /app/api
+        read_only: true
+        bind: {create_host_path: false, selinux: z}
+
+  worker:
+    environment:
+      DEBUG: "true"
+    command:
+      - sh
+      - -c
+      - |
+        snapshot() { find /app -name '*.py' -not -path '*/__pycache__/*' -exec cksum {} + | sort | cksum; }
+        child=0
+        trap 'kill -TERM "$$child" 2>/dev/null; wait "$$child"; exit 0' TERM INT
+        while true; do
+          before="$$(snapshot)"
+          python -m worker.run &
+          child=$$!
+          while kill -0 "$$child" 2>/dev/null && [ "$$(snapshot)" = "$$before" ]; do sleep 2; done
+          if kill -0 "$$child" 2>/dev/null; then
+            echo "dev-reload: source changed, restarting worker"
+            kill -TERM "$$child"
+          fi
+          wait "$$child" || true
+        done
+    volumes:
+      - type: bind
+        source: ./watermark_core
+        target: /app/watermark_core
+        read_only: true
+        bind: {create_host_path: false, selinux: z}
+      - type: bind
+        source: ./api
+        target: /app/api
+        read_only: true
+        bind: {create_host_path: false, selinux: z}
+      - type: bind
+        source: ./worker
+        target: /app/worker
+        read_only: true
+        bind: {create_host_path: false, selinux: z}

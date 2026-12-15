@@ -50,7 +50,9 @@ def _images(draw: st.DrawFn) -> Image:
 
 
 _PAYLOADS = st.one_of(
-    st.text(min_size=1, max_size=12).filter(lambda s: len(s.encode("utf-8")) <= 24).map(Payload.text),  # noqa: E501
+    st.text(min_size=1, max_size=12)
+    .filter(lambda s: len(s.encode("utf-8")) <= 24)
+    .map(Payload.text),  # noqa: E501
     st.integers(0, 2**64 - 1).map(Payload.reference),
     _images().map(Payload.image),
 )
