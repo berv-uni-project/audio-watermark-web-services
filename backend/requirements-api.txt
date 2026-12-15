@@ -1,10 +1,10 @@
-﻿-r requirements-core.txt
-fastapi==0.165.1
+-r requirements-core.txt
+fastapi==0.168.0
 pydantic==2.14.4
 pydantic-settings==2.16.4
-SQLAlchemy==2.1.9
+SQLAlchemy==2.1.10
 alembic==1.20.1
-boto3==1.44.18
+boto3==1.44.23
 PyJWT==2.15.1
 cryptography==51.0.1
 redis==8.2.0
