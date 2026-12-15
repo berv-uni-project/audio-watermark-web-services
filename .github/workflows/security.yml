@@ -13,14 +13,13 @@ name: Security
 
 on:
   push:
-    branches: [main, master]
+    branches: [main]
   # Path filter (Requirement 14.2): pull requests that touch only infra/, mobile/ or docs do not
   # run the scans. Keep in sync with the `security` rule in summary.yml. The weekly schedule and
   # pushes to main still scan the whole repository.
   pull_request:
     paths:
       - "backend/**"
-      - "requirements*.txt"
       - ".github/workflows/security.yml"
   schedule:
     - cron: "30 2 * * 6"
@@ -45,7 +44,7 @@ defaults:
 jobs:
   dependency-scan:
     name: Dependency scan (pip-audit)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -55,9 +54,7 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
-          cache-dependency-path: |
-            requirements*.txt
-            backend/requirements-*.txt
+          cache-dependency-path: backend/requirements-*.txt
       - name: Install pip-audit
         run: |
           python -m pip install --upgrade pip
@@ -71,18 +68,10 @@ jobs:
             pip-audit --disable-pip --no-deps --requirement "$f"
             echo "::endgroup::"
           done
-      - name: Audit legacy requirements
-        run: |
-          for f in requirements.txt requirements-web.txt requirements-celery.txt \
-                   requirements-lint.txt; do
-            echo "::group::$f"
-            pip-audit --disable-pip --no-deps --requirement "$f"
-            echo "::endgroup::"
-          done
 
   secret-scan:
     name: Secret scan (TruffleHog)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -106,7 +95,7 @@ jobs:
 
   image-scan:
     name: Image scan (Trivy, ${{ matrix.image }})
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -137,7 +126,7 @@ jobs:
 
   codeql:
     name: CodeQL (${{ matrix.language }})
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
       actions: read

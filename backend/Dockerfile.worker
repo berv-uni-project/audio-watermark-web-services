@@ -9,12 +9,20 @@ ARG PYTHON_IMAGE=python:3.15.2-slim-bookworm
 
 FROM ${PYTHON_IMAGE} AS build
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
-RUN python -m venv /opt/venv
+# The venv has no pip. Packages are installed with the build stage's pip, so the runtime image
+# carries no pip and none of its vendored libraries.
+RUN python -m venv --without-pip /opt/venv
 WORKDIR /build
 COPY requirements-core.txt requirements-worker.txt ./
-RUN /opt/venv/bin/pip install -r requirements-worker.txt
+RUN pip --python /opt/venv/bin/python install -r requirements-worker.txt
 
 FROM ${PYTHON_IMAGE} AS runtime
+# Apply Debian security fixes released after the base image was built. Remove pip: nothing is
+# installed at runtime, and the libraries vendored in pip (msgpack, urllib3) carry CVEs.
+RUN apt-get update \
+    && apt-get upgrade --yes --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* \
+    && python -m pip uninstall --yes pip
 ENV PATH="/opt/venv/bin:${PATH}" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1

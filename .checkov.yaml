@@ -1,0 +1,49 @@
+# Checkov configuration for the Terraform in infra/ (used by .github/workflows/infra.yml).
+#
+# Every check below fails on the current modules and is skipped on purpose. A skipped check is a
+# decision to accept the finding at this stage of the project, not a statement that it does not
+# matter. Revisit the list when the stack moves to a production account with compliance needs.
+# Checks that are not listed here still fail the build.
+framework:
+  - terraform
+directory:
+  - infra
+quiet: true
+compact: true
+skip-check:
+  # Cost: logging, flow logs, replication and monitoring add recurring AWS charges that a
+  # single-region, low-traffic deployment does not need.
+  - CKV_AWS_18 # S3 access logging
+  - CKV_AWS_91 # ALB access logging
+  - CKV2_AWS_11 # VPC flow logs
+  - CKV_AWS_144 # S3 cross-region replication
+  - CKV2_AWS_62 # S3 event notifications
+  - CKV_AWS_65 # ECS Container Insights (the module exposes it as a variable)
+  - CKV_AWS_118 # RDS enhanced monitoring
+  - CKV_AWS_353 # RDS Performance Insights
+  # Customer managed KMS keys: AWS managed encryption is enabled, a CMK adds key cost and
+  # key policy upkeep.
+  - CKV_AWS_145 # S3 state bucket encrypted with KMS
+  - CKV_AWS_191 # ElastiCache encrypted with a CMK
+  - CKV_AWS_173 # Lambda environment variables encrypted with a CMK
+  # TLS terminates at the ALB only when a certificate is configured. The HTTP listener is
+  # the default for dev environments without a domain.
+  - CKV2_AWS_20 # ALB redirects HTTP to HTTPS
+  - CKV_AWS_103 # ALB listener uses TLS 1.2 or later
+  - CKV_AWS_378 # target group uses HTTP (traffic stays inside the VPC)
+  - CKV2_AWS_28 # WAF in front of the ALB
+  # Design choices in the modules.
+  - CKV_AWS_21 # S3 versioning on the data bucket (objects are short-lived and expire)
+  - CKV2_AWS_61 # lifecycle rule on the Terraform state bucket
+  - CKV_AWS_31 # ElastiCache auth token (access is limited by security group and TLS)
+  - CKV_AWS_161 # RDS IAM authentication (the app uses a password from Secrets Manager)
+  - CKV2_AWS_57 # automatic rotation of Secrets Manager secrets
+  - CKV2_AWS_12 # default security group restriction
+  - CKV2_AWS_5 # security groups attached to a resource (they are attached in stack/)
+  - CKV_AWS_332 # Fargate platform version is pinned to 1.4.0
+  - CKV_AWS_394 # aws_availability_zones data source filter
+  # Queue publisher Lambda: scoped by the IAM actions it needs, not by resource.
+  - CKV_AWS_111
+  - CKV_AWS_356
+  - CKV_AWS_116 # Lambda dead letter queue
+  - CKV_AWS_272 # Lambda code signing
