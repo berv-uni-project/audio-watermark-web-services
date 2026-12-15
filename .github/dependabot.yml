@@ -1,18 +1,63 @@
+# Dependabot version updates (Requirements 14.10). Action pins are full SHAs with a trailing
+# `# vX.Y.Z` comment, which Dependabot keeps in step.
 version: 2
 updates:
+  # GitHub Actions used by every workflow (SHA pins).
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # Python: new backend.
+  - package-ecosystem: "pip"
+    directory: "/backend"
+    schedule:
+      interval: "weekly"
+    groups:
+      backend-python:
+        update-types: ["minor", "patch"]
+
+  # Python: repository root manifests.
   - package-ecosystem: "pip"
     directory: "/"
     schedule:
       interval: "weekly"
+
+  # Docker base images: root and backend images.
   - package-ecosystem: "docker"
-    directory: "/"
+    directories:
+      - "/"
+      - "/backend"
+      - "/backend/emulator"
+      - "/backend/emulator/init"
     schedule:
       interval: "weekly"
+
+  # Compose image tags (postgres, redis, ...).
   - package-ecosystem: "docker-compose"
-    directory: "/"
+    directories:
+      - "/"
+      - "/backend"
     schedule:
       interval: "weekly"
-  - package-ecosystem: "github-actions"
-    directory: "/"
+
+  # Flutter / Dart packages (pubspec.yaml is created with the mobile app, task 13).
+  - package-ecosystem: "pub"
+    directory: "/mobile"
     schedule:
-      interval: "monthly"
+      interval: "weekly"
+
+  # Terraform providers and modules: the stack, the bootstrap root and every module.
+  - package-ecosystem: "terraform"
+    directories:
+      - "/infra/stack"
+      - "/infra/bootstrap"
+      - "/infra/modules/*"
+    schedule:
+      interval: "weekly"
+    groups:
+      terraform-providers:
+        patterns: ["*"]

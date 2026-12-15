@@ -92,6 +92,12 @@ class Settings(BaseSettings):
         default_factory=lambda: ["/health/live", "/health/ready"],
     )
     job_timeout_seconds: int = _env("JOB_TIMEOUT_SECONDS", default=900, gt=0)  # type: ignore[assignment]
+    #: How often the reaper looks for Jobs stuck in ``started`` (Req 5.7, 5.11).
+    reaper_interval_seconds: int = _env("REAPER_INTERVAL_SECONDS", default=60, gt=0)  # type: ignore[assignment]
+    #: Time a SIGTERM gives in-flight tasks to finish before they are stopped (Req 2.9).
+    shutdown_grace_seconds: int = _env("SHUTDOWN_GRACE_SECONDS", default=30, ge=0)  # type: ignore[assignment]
+    #: Life of the encrypted Watermark_Key entry in Redis. It must outlast queue time plus retries.
+    key_entry_ttl_seconds: int = _env("KEY_ENTRY_TTL_SECONDS", default=3600, gt=0)  # type: ignore[assignment]
 
     #: Robustness_Profile table, built from ``PROFILE_<NAME>_<FIELD>`` variables (Req 1.8).
     profiles: dict[str, RobustnessProfile] = Field(default_factory=dict, exclude=True)
@@ -147,9 +153,7 @@ class Settings(BaseSettings):
             if parts.scheme != "https" or not parts.hostname:
                 problems.append(f"{name} must be an https URL")
             elif not self.debug and parts.hostname.lower() in _LOCAL_HOSTS:
-                problems.append(
-                    f"{name} must not point at {parts.hostname} when DEBUG is false"
-                )
+                problems.append(f"{name} must not point at {parts.hostname} when DEBUG is false")
 
         if self.s3_internal_endpoint:
             bundle = self.aws_ca_bundle

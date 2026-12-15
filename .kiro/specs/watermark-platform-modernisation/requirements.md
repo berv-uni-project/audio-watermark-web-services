@@ -208,6 +208,7 @@ Image size is limited by the amount of data that the audio can carry robustly, n
 5. THE Mobile_App and THE API SHALL expose Payload type as a field of the embed request.
 6. THE Embedder SHALL use the same ECC, key-derived positions, and Integrity_Tag for text as for images.
 7. IF a text Payload is empty, exceeds 256 bytes, or is not valid UTF-8, THEN THE API SHALL reject the request with HTTP 422 and a validation message.
+8. IF an embed request names a Payload type other than `image`, `text`, or `reference`, THEN THE API SHALL reject it with HTTP 422.
 
 ### Requirement 8: Tamper resistance
 
@@ -363,7 +364,7 @@ Image size is limited by the amount of data that the audio can carry robustly, n
 3. WHEN an alarm fires, THE IaC_Stack SHALL send a notification to a configured address or channel through Amazon SNS.
 4. THE API SHALL return an `X-Request-ID` header on each response and include the same value in logs.
 5. THE API SHALL apply a rate limit per authenticated user, counted in the Redis_Service, configurable, with a default of 60 requests per minute.
-6. THE API SHALL apply a rate limit to each anonymous request, keyed by client IP address or client identifier and counted in the Redis_Service, configurable, with a default of 60 requests per minute.
+6. THE API SHALL apply a rate limit to each anonymous request, keyed by client IP address or client identifier and counted in the Redis_Service, configurable, with a default of 60 requests per minute. THE API SHALL exempt from this limit, and never return HTTP 429 for, each path listed in the configurable `RATE_LIMIT_EXEMPT_PATHS` setting, whose default is `/health/live,/health/ready` (the unauthenticated liveness and readiness endpoints of Requirement 3.1). The OpenAPI endpoint is not exempt and remains rate limited.
 7. IF a rate limit of criterion 5 or 6 is exceeded, THEN THE API SHALL return HTTP 429.
 
 ### Requirement 16: Capacity-based image size and Reference_Mode

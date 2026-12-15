@@ -1,4 +1,5 @@
 """App factory, middleware, health, formats, metrics (Req 2.1, 2.2, 3.1, 9.6, 15.1, 15.4)."""
+
 import importlib.util
 import io
 import json
@@ -156,19 +157,38 @@ def test_openapi_is_public_and_docs_are_off(settings) -> None:  # noqa: ANN001
 
 def test_anonymous_requests_limited_per_ip_then_429(settings) -> None:  # noqa: ANN001
     client = _client(settings)
-    assert [client.get("/health/live").status_code for _ in range(3)] == [200] * 3
-    limited = client.get("/health/live")
+    assert [client.get("/openapi.json").status_code for _ in range(3)] == [200] * 3
+    limited = client.get("/openapi.json")
     assert limited.status_code == 429
     assert int(limited.headers["Retry-After"]) >= 1
     assert limited.json()["code"] == "rate_limited"
     assert "X-Request-ID" in limited.headers
 
 
+def test_exempt_health_paths_never_429_and_openapi_is_still_limited(settings) -> None:  # noqa: ANN001
+    redis = MemoryRedis()
+    client = _client(settings, redis=redis)
+    for path in ("/health/live", "/health/ready"):
+        assert [client.get(path).status_code for _ in range(10)] == [200] * 10
+    assert redis.counts == {}
+    assert [client.get("/openapi.json").status_code for _ in range(3)] == [200] * 3
+    assert client.get("/openapi.json").status_code == 429
+    assert client.get("/health/live").status_code == 200
+
+
+def test_exempt_paths_come_from_the_setting(settings, monkeypatch) -> None:  # noqa: ANN001
+    monkeypatch.setenv("RATE_LIMIT_EXEMPT_PATHS", "/openapi.json")
+    client = _client(load_settings())
+    assert [client.get("/openapi.json").status_code for _ in range(5)] == [200] * 5
+    assert [client.get("/health/live").status_code for _ in range(3)] == [200] * 3
+    assert client.get("/health/live").status_code == 429
+
+
 def test_user_limit_is_separate_from_anonymous_limit(settings) -> None:  # noqa: ANN001
     client = _client(settings)
     for _ in range(3):
-        client.get("/health/live")
-    assert client.get("/health/live").status_code == 429
+        client.get("/openapi.json")
+    assert client.get("/openapi.json").status_code == 429
     assert [client.get("/formats", headers=_auth()).status_code for _ in range(5)] == [200] * 5
     assert client.get("/formats", headers=_auth()).status_code == 429
     assert client.get("/formats", headers=_auth("other")).status_code == 200
@@ -177,7 +197,7 @@ def test_user_limit_is_separate_from_anonymous_limit(settings) -> None:  # noqa:
 def test_rate_limiter_fails_open_when_redis_is_down(settings) -> None:  # noqa: ANN001
     stream = io.StringIO()
     client = _client(settings, redis=MemoryRedis(fail=True), stream=stream)
-    assert [client.get("/health/live").status_code for _ in range(6)] == [200] * 6
+    assert [client.get("/openapi.json").status_code for _ in range(6)] == [200] * 6
     assert "rate limiter backend unavailable" in stream.getvalue()
     metrics = client.get("/metrics", headers=_auth()).text
     assert "rate_limit_backend_failures_total 7" in metrics

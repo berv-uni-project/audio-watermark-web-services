@@ -110,7 +110,6 @@ def _two_level(channel: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]
 
 
 class LegacyDwtEmbedder:  # pylint: disable=too-few-public-methods  # Embedder interface
-
     """``dwt-legacy-v1`` Embedder. Only the first channel is changed, as in the legacy code."""
 
     algorithm_id = ALGORITHM_ID

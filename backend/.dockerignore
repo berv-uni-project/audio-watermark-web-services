@@ -1,0 +1,14 @@
+.venv*/
+.hypothesis/
+.pytest_cache/
+.ruff_cache/
+**/__pycache__/
+tests/
+.pylintrc
+requirements-lint.txt
+.env
+.env.*
+!.env.example
+*.pem
+.aws/
+emulator-state/

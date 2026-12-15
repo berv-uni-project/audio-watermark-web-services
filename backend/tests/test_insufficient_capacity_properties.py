@@ -78,4 +78,3 @@ def test_insufficient_capacity_matches_capacity_estimator(case) -> None:
     assert error.min_duration_s == min_duration_s(payload, profile, rate)
     assert error.capacity_bits < error.required_bits
     assert error.min_duration_s > audio.duration_s
-

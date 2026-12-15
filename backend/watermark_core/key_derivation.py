@@ -34,9 +34,7 @@ def hkdf_expand(pseudo_random_key: bytes, info: bytes, length: int) -> bytes:
     blocks: list[bytes] = []
     previous = b""
     for counter in range(1, -(-length // _HASH_LEN) + 1):
-        previous = hmac.new(
-            pseudo_random_key, previous + info + bytes([counter]), _HASH
-        ).digest()
+        previous = hmac.new(pseudo_random_key, previous + info + bytes([counter]), _HASH).digest()
         blocks.append(previous)
     return b"".join(blocks)[:length]
 

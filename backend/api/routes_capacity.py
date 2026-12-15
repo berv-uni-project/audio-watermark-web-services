@@ -9,7 +9,7 @@ from __future__ import annotations
 
 # ruff sorts `api` with the third-party imports, which pylint reports. Ruff is authoritative.
 # pylint: disable=wrong-import-order
-from typing import Annotated
+from typing import Annotated, NamedTuple
 
 from api.auth import UserIdentity, get_current_user
 from api.deps import get_app_settings, get_registry, get_storage
@@ -52,10 +52,22 @@ def _description(settings: Settings, payload: CapacityPayload) -> capacity.Paylo
     )
 
 
-def _stored_audio_properties(
+class StoredAudio(NamedTuple):
+    """Properties of an uploaded audio file."""
+
+    duration_s: float
+    sample_rate: int
+    format_name: str
+
+
+def stored_audio_properties(
     key: str, owner: str, settings: Settings, storage: Storage, registry: FormatRegistry
-) -> tuple[float, int]:
-    """Return the duration and sample rate of an uploaded audio file (blocking)."""
+) -> StoredAudio:
+    """Return the duration, sample rate and format of an uploaded audio file (blocking).
+
+    Raises ``ApiError``: 403 outside the owner's prefix, 404 when missing, 413 over the cap,
+    415 for an unknown format and 422 for a file that cannot be decoded. Job creation uses it too.
+    """
     if not key.startswith(owner_prefix(UPLOAD_ROOT, owner)):
         raise ApiError(403, "forbidden_key", "The storage key is not under your prefix.")
     info = storage.head(key)
@@ -64,14 +76,14 @@ def _stored_audio_properties(
     check_audio_size(settings, info.size)
     try:
         data = storage.get(key, settings.max_audio_bytes)
-        _, buffer = registry.decode(data)
+        handler, buffer = registry.decode(data)
     except ValueError:  # the object grew past the cap after the head call
         raise ApiError(413, "audio_too_large", "The audio file is larger than the limit.") from None
     except UnsupportedFormat:
         raise unsupported_format_error(registry) from None
     except DecodeFailed as exc:
         raise ApiError(422, exc.code, exc.user_message) from None
-    return buffer.duration_s, buffer.sample_rate
+    return StoredAudio(buffer.duration_s, buffer.sample_rate, handler.name)
 
 
 @router.post(
@@ -98,9 +110,10 @@ async def estimate_capacity(  # pylint: disable=too-many-arguments,too-many-posi
         description = _description(settings, body.payload)
         sample_rate = body.sample_rate
         if body.audio_key is not None:
-            duration_s, sample_rate = await run_in_threadpool(
-                _stored_audio_properties, body.audio_key, user.sub, settings, storage, registry
+            stored = await run_in_threadpool(
+                stored_audio_properties, body.audio_key, user.sub, settings, storage, registry
             )
+            duration_s, sample_rate = stored.duration_s, stored.sample_rate
         else:
             duration_s = body.audio_duration_s or 0.0
         result = capacity.check(duration_s, description, profile, sample_rate)

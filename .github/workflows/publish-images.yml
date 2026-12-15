@@ -1,0 +1,92 @@
+# Publish the API and Worker images to Amazon ECR on every merge to main.
+# Requirement 14.7 (images tagged with the commit SHA), 10.10 and 14.10 (OIDC only, no
+# long-lived AWS keys, actions pinned to full commit SHAs). The legacy docker.yml is not touched.
+#
+# Repository variables (Settings > Secrets and variables > Actions > Variables), none is a secret:
+#   AWS_REGION               region of the ECR repositories, for example eu-west-1
+#   AWS_ECR_PUSH_ROLE_ARN    IAM role that trusts the GitHub OIDC provider for this repository
+#                            and main branch, allowed only ecr:GetAuthorizationToken and push
+#                            actions on the two repositories below
+#   ECR_API_REPOSITORY       ECR repository name for the API image
+#   ECR_WORKER_REPOSITORY    ECR repository name for the Worker image
+name: Publish images
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - ".github/workflows/publish-images.yml"
+
+permissions: {}
+
+# Never cancel a publish that is already running: a half-pushed pair of images is worse than a
+# queued one.
+concurrency:
+  group: publish-images-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Push ${{ matrix.image }} image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write # request the GitHub OIDC token for AWS
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: api
+            dockerfile: Dockerfile.api
+            repository_var: ECR_API_REPOSITORY
+          - image: worker
+            dockerfile: Dockerfile.worker
+            repository_var: ECR_WORKER_REPOSITORY
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      ECR_REPOSITORY: ${{ matrix.image == 'api' && vars.ECR_API_REPOSITORY || vars.ECR_WORKER_REPOSITORY }}
+    steps:
+      - name: Check repository variables
+        run: |
+          for name in AWS_REGION ECR_REPOSITORY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing repository variable for ${name} (${{ matrix.repository_var }} for ECR_REPOSITORY)"
+              exit 1
+            fi
+          done
+          if [ -z "${{ vars.AWS_ECR_PUSH_ROLE_ARN }}" ]; then
+            echo "::error::Missing repository variable AWS_ECR_PUSH_ROLE_ARN"
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # Exposes the runtime variables that the type=gha cache needs.
+      - uses: crazy-max/ghaction-github-runtime@878d8b7a6623bf7103d29f99dc61bf060c1253a5 # v4.1.0
+      - name: Authenticate to AWS with OIDC
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_ECR_PUSH_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: publish-${{ matrix.image }}-${{ github.run_id }}
+      - name: Log in to Amazon ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
+      - name: Build and push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: backend
+          file: backend/${{ matrix.dockerfile }}
+          push: true
+          # The commit SHA is the only tag. ECR repositories should be immutable (IaC setting).
+          tags: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=publish-${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=publish-${{ matrix.image }}
+          provenance: true
+          sbom: true

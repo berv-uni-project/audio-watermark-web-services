@@ -8,4 +8,8 @@ boto3==1.44.18
 PyJWT==2.15.1
 cryptography==51.0.1
 redis==8.2.0
+celery==5.7.0
 PyYAML==6.0.4
+uvicorn==0.57.0
+psycopg==3.3.10
+psycopg-binary==3.3.10

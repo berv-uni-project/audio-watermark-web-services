@@ -1,0 +1,42 @@
+# CI settings (Requirements 18.1, 18.10, 18.19, 18.20). Use with the base file only, without the
+# dev override:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.ci.yml up --build --wait
+#
+# This file changes DEBUG, telemetry and build cache only. It never changes the images or the
+# Init_Service setup, so CI runs the same stack as the Local_Stack. The workflow sets the ports
+# through EMULATOR_PORT and API_PORT, and must also set POSTGRES_PASSWORD, SECRET_KEY,
+# EMULATOR_STATE_DIR (an existing folder writable by uid 1000) and the AUTH0_* variables, as in
+# .env.example. Both published ports stay on 127.0.0.1.
+
+services:
+  emulator:
+    environment:
+      EMULATOR_TELEMETRY: "off"
+
+  init:
+    environment:
+      EMULATOR_TELEMETRY: "off"
+
+  api:
+    environment:
+      DEBUG: "true"
+    build:
+      cache_from:
+        - type=gha,scope=watermark-api
+      cache_to:
+        - type=gha,scope=watermark-api,mode=max
+
+  migrate:
+    build:
+      cache_from:
+        - type=gha,scope=watermark-api
+
+  worker:
+    environment:
+      DEBUG: "true"
+    build:
+      cache_from:
+        - type=gha,scope=watermark-worker
+      cache_to:
+        - type=gha,scope=watermark-worker,mode=max

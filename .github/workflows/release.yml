@@ -1,0 +1,141 @@
+# Create a GitHub release with generated notes and mobile release artifacts when a version tag
+# is pushed. Requirement 14.8, 14.10. The legacy workflows are not touched.
+#
+# Tags: v<major>.<minor>.<patch> with an optional pre-release suffix (v1.2.3, v1.2.3-rc.1).
+# A tag with a suffix is published as a pre-release.
+#
+# Optional signing: when the repository has the secrets ANDROID_KEYSTORE_BASE64,
+# ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD (a keystore, not an AWS
+# key), the Android build is signed. Without them the artifacts are unsigned and the release notes
+# say so. Optional repository variable MOBILE_FLAVOR selects the Flutter flavour (default prod).
+name: Release
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+-*"
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  mobile:
+    name: Build mobile release artifacts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+        working-directory: mobile
+    env:
+      MOBILE_FLAVOR: ${{ vars.MOBILE_FLAVOR || 'prod' }}
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+    outputs:
+      signed: ${{ steps.signing.outputs.signed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          cache: true
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Configure Android signing
+        id: signing
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "${ANDROID_KEYSTORE_BASE64}" ]; then
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "No keystore configured: Android artifacts will be unsigned."
+            exit 0
+          fi
+          keystore="${RUNNER_TEMP}/release.jks"
+          printf '%s' "${ANDROID_KEYSTORE_BASE64}" | base64 --decode > "${keystore}"
+          {
+            echo "storeFile=${keystore}"
+            echo "storePassword=${ANDROID_KEYSTORE_PASSWORD}"
+            echo "keyAlias=${ANDROID_KEY_ALIAS}"
+            echo "keyPassword=${ANDROID_KEY_PASSWORD}"
+          } > android/key.properties
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+      - name: Build Android APK and app bundle
+        run: |
+          flutter build apk --release --flavor "${MOBILE_FLAVOR}"
+          flutter build appbundle --release --flavor "${MOBILE_FLAVOR}"
+      - name: Collect artifacts
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          mkdir -p "${RUNNER_TEMP}/dist"
+          cp build/app/outputs/flutter-apk/app-"${MOBILE_FLAVOR}"-release.apk \
+            "${RUNNER_TEMP}/dist/audio-watermark-${TAG}-${MOBILE_FLAVOR}.apk"
+          cp build/app/outputs/bundle/"${MOBILE_FLAVOR}"Release/app-"${MOBILE_FLAVOR}"-release.aab \
+            "${RUNNER_TEMP}/dist/audio-watermark-${TAG}-${MOBILE_FLAVOR}.aab"
+          cd "${RUNNER_TEMP}/dist"
+          sha256sum -- * > SHA256SUMS.txt
+      - name: Remove signing material
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/release.jks" android/key.properties
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mobile-release
+          path: ${{ runner.temp }}/dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Create GitHub release
+    needs: mobile
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # create the release and upload assets
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+      SIGNED: ${{ needs.mobile.outputs.signed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mobile-release
+          path: dist
+      - name: Create the release
+        run: |
+          {
+            echo "Container images for this release are published to ECR on merge to main,"
+            echo "tagged with the commit SHA \`${GITHUB_SHA}\`."
+            echo
+            if [ "${SIGNED}" != "true" ]; then
+              echo "Android artifacts in this release are **unsigned**."
+              echo
+            fi
+          } > notes-header.md
+          prerelease=()
+          case "${TAG}" in
+            *-*) prerelease=(--prerelease) ;;
+          esac
+          gh release create "${TAG}" dist/* \
+            --repo "${GITHUB_REPOSITORY}" \
+            --verify-tag \
+            --title "${TAG}" \
+            --generate-notes \
+            --notes-file notes-header.md \
+            "${prerelease[@]}"

@@ -1,0 +1,152 @@
+# CI for the Flutter app (mobile/). Requirements 11.2, 11.13, 12.8. The legacy workflows are not
+# touched.
+#
+# Jobs: scaffold (detects whether mobile/ holds a Flutter project), check (format, analyze,
+# tests), client-drift (generated API client vs docs/openapi.yaml), android (debug APK).
+#
+# The `scaffold` job skips the other jobs while mobile/pubspec.yaml is absent. Once it exists,
+# every step must pass. mobile/pubspec.yaml sets `environment.flutter` (read by
+# flutter-version-file) and the APK job builds the `dev` flavour. The client-drift job runs
+# mobile/tool/generate_client.sh (swagger_parser, pinned in pubspec.yaml) into
+# mobile/lib/api/generated and fails on any difference from the committed files.
+# Actions are pinned to full commit SHAs. The tag is in the trailing comment.
+name: Mobile
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - "mobile/**"
+      - "docs/openapi.yaml"
+      - ".github/workflows/mobile.yml"
+  pull_request:
+    paths:
+      - "mobile/**"
+      - "docs/openapi.yaml"
+      - ".github/workflows/mobile.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  scaffold:
+    name: Detect Flutter project
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      present: ${{ steps.detect.outputs.present }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: mobile
+      - id: detect
+        run: |
+          if [ -f mobile/pubspec.yaml ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::mobile/pubspec.yaml not found. Flutter scaffold (task 13.1) is pending, so the mobile jobs are skipped."
+          fi
+
+  check:
+    name: Format, analyze, test
+    needs: scaffold
+    if: needs.scaffold.outputs.present == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1508160852fb97248640997f7cfb38da241df0ba # v2.9.1
+        with:
+          channel: stable
+          flutter-version-file: mobile/pubspec.yaml
+          cache: true
+      - run: flutter pub get
+      - name: Format check
+        run: dart format --output=none --set-exit-if-changed .
+      - name: Analyze
+        run: flutter analyze --fatal-infos --fatal-warnings
+      - name: Tests
+        run: flutter test
+
+  client-drift:
+    name: Generated client drift
+    needs: scaffold
+    if: needs.scaffold.outputs.present == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1508160852fb97248640997f7cfb38da241df0ba # v2.9.1
+        with:
+          channel: stable
+          flutter-version-file: mobile/pubspec.yaml
+          cache: true
+      - name: Regenerate the client from docs/openapi.yaml
+        working-directory: mobile
+        run: |
+          flutter pub get
+          bash tool/generate_client.sh
+      - name: Fail when the committed client differs
+        run: |
+          # --porcelain also lists untracked files, so new or removed generated files count.
+          if [ -n "$(git status --porcelain -- mobile)" ]; then
+            echo "::error::Generated client in mobile/ is out of date. Run the generator (make schema) and commit the result."
+            git status --porcelain -- mobile
+            git --no-pager diff --stat -- mobile
+            exit 1
+          fi
+
+  android:
+    name: Android debug build
+    needs: [scaffold, check]
+    if: needs.scaffold.outputs.present == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+          cache-dependency-path: |
+            mobile/android/**/*.gradle*
+            mobile/android/**/gradle-wrapper.properties
+      - uses: subosito/flutter-action@1508160852fb97248640997f7cfb38da241df0ba # v2.9.1
+        with:
+          channel: stable
+          flutter-version-file: mobile/pubspec.yaml
+          cache: true
+      - run: flutter pub get
+      # The dev flavour carries non-secret defaults only. No secret value enters the bundle.
+      - run: flutter build apk --debug --flavor dev
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-dev-debug-apk
+          path: mobile/build/app/outputs/flutter-apk/*.apk
+          if-no-files-found: error
+          retention-days: 7
