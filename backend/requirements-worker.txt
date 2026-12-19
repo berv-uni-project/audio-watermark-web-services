@@ -1,7 +1,7 @@
 -r requirements-core.txt
 celery==5.7.0
-boto3==1.44.23
+boto3==1.45.2
 SQLAlchemy==2.1.10
-redis==8.2.0
+redis==8.2.1
 psycopg==3.3.10
 psycopg-binary==3.3.10
