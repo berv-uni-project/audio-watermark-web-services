@@ -1,6 +1,6 @@
 -r requirements-api.txt
 -r requirements-worker.txt
-hypothesis==6.173.2
+hypothesis==6.177.0
 pytest==9.2.0
 ruff==0.17.7
 pylint==4.2.0
