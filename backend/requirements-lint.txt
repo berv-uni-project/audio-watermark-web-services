@@ -1,9 +1,9 @@
 -r requirements-api.txt
 -r requirements-worker.txt
-hypothesis==6.177.0
+hypothesis==6.177.3
 pytest==9.2.0
-ruff==0.17.7
-pylint==4.2.0
+ruff==0.17.8
+pylint==4.2.1
 pylint-pydantic==0.4.1
 pylint-celery==0.3
 httpx==0.29.0
